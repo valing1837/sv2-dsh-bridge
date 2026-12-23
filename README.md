@@ -125,7 +125,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\install-sv-scripts.ps1
 侧栏面板:            [脚本] > [DSH] > [DSH Panel]
 ```
 
-### 3. 装进 DeepSeek Harness
+### 3. 装进 DeepSeek Harness（可选 —— 不装也能直接用）
+
+> **2026-12-24 起实际用法：只装 SV2 侧的 `DSHBridge.lua`，不装 DSH 插件。**
+> 桥是纯文件通道：往 `%USERPROFILE%\.dsh\sv-bridge\svdsh-req-sv.json` 写一条请求
+> `{"v":1,"id":"…","op":"get_context","args":{}}`，桥处理后把结果写进 `svdsh-res-sv.json`
+> （`{"ok":true,"result":…,"id":"…"}`）；心跳在 `svdsh-hb-sv.json`（`ts` 距今 <15s 算在线）。
+> 请求文件用「写完改名」的原子方式放进去最稳（临时名 → 目标名）；桥消费后会删掉它。
+> 这就是不装插件时「直接这么用」的方式。下面才是**可选**的 DSH 插件（15 个 `sv_*` 工具 + 提示词段 + 状态卡）。
+
 
 把 `plugin/` 作为本地插件加入 profile —— **两处都要写**:
 
