@@ -50,7 +50,7 @@ Synthesizer V Studio 2 的脚本 API 只给了 `SV` 一个全局对象。能做�
 │  Synthesizer V Studio 2  │  %USERPROFILE%\.dsh\     │   DeepSeek Harness       │
 │                          │  └─ sv-bridge\           │                          │
 │  DSHBridge.lua  ─────────┼──►  chat-in.jsonl  ──────┼──►  plugin/index.js      │
-│  (43 个 op)              │  ◄── chat-out.jsonl ◄────┼───  (9 个 sv_* 工具)      │
+│  (51 个 op)              │  ◄── chat-out.jsonl ◄────┼───  (15 个 sv_* 工具)     │
 │                          │                          │                          │
 │  DSHPanel.js             │  panel.out / panel.in    │   侧栏聊天面板            │
 │  (侧栏面板)              │                          │                          │
@@ -59,6 +59,7 @@ Synthesizer V Studio 2 的脚本 API 只给了 `SV` 一个全局对象。能做�
 
 - **`plugin/sv/`** —— 跑在 SV2 里的 Lua(桥,51 个 op)和 JS(侧栏面板)
 - **`plugin/`** —— 跑在 DSH 里的宿主插件(15 个工具 + 常驻提示词 + 输入框下的状态卡)
+  15 个 `sv_*` 工具：`sv_status` · `sv_context` · `sv_notes` · `sv_transpose` · `sv_lyrics` · `sv_note_attrs` · `sv_bind` · `sv_say` · `sv_call` · `sv_undo` · `sv_doctor` · `sv_pitch_state` · `sv_tune_apply` · `sv_pitch_restore` · `sv_pitch_backups`
 
 没有网络通信:两边靠**固定文件名的轮询**交换 JSONL。
 这绕开了 SV2 沙箱不给 socket 的限制。
@@ -72,12 +73,12 @@ Synthesizer V Studio 2 的脚本 API 只给了 `SV` 一个全局对象。能做�
 | 类别 | op |
 |---|---|
 | **工程** | `get_context` · `get_summary` · `track_ops` · `group_ops` · `get_tempo` · `set_tempo` · `set_meter` |
-| **音符** | `get_notes` · `get_selected_notes` · `get_layout` · `write_notes` · `set_note_attrs` · `split_notes` · `delete_notes` · `transpose_selected` · `select_notes` |
+| **音符** | `get_notes` · `get_selected_notes` · `get_layout` · `write_notes` · `set_note_attrs` · `get_note_attrs` · `split_notes` · `delete_notes` · `transpose_selected` · `select_notes` |
 | **歌词** | `set_lyrics` · `apply_lyrics` · `align_lyrics` · `check_lyrics` |
 | **布局** | `quantize` · `get_pit` · `write_pit` · `clear_pit` |
 | **AI 调音** | `get_pitch_state` · `apply_tuning_plan` · `restore_pitch_backup` · `list_pitch_backups`（安全写入/备份/恢复；`auto_pitch` 旧规则模块保留兼容） |
-| **调参** | `auto_tone_shift` · `auto_expression` · `get_automation` · `set_automation` · `get_voice` · `set_voice` |
-| **声库** | `list_voices` · `list_voice_presets` |
+| **调参** | `auto_tone_shift` · `auto_expression` · `get_automation` · `set_automation` · `get_voice` · `set_voice` · `apply_ornaments` |
+| **声库** | `list_voices` · `list_voice_presets` · `get_group_voice` |
 | **音频** | `get_audio_tracks` · `align_audio` |
 | **安全网** | `snapshot` · `restore` · `selftest` |
 | **宿主** | `get_computed` · `transport` · `panel_ask` · `chat_send` · `ping` · `stop` |
@@ -157,13 +158,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\install-sv-scripts.ps1
 ```bash
 cd tools
 npm install
-node harness.mjs           # 47 条行为测试
-node check-mutants.mjs     # 68 个变异,漏一个就红
+node harness.mjs           # 50 条行为测试
+node check-mutants.mjs     # 73 个变异,漏一个就红
 node check-mutants-js.mjs  # 另外三半:26 个变异,漏一个就红
 node check-lua.mjs ../plugin/sv/DSHBridge.lua
 node check-plugin.mjs
 node check-client.mjs      # 浏览器半边:主题 token / 字形 / DOM 纪律
-node plugin-tests.mjs      # 插件半边行为(模拟的桥状态,59 条断言)
+node plugin-tests.mjs      # 插件半边行为(模拟的桥状态,62 条断言)
 node panel-tests.mjs       # 面板半边:布局 / 最窄侧栏 / 刷新纪律 / 版面顺序(46 条断言)
 ```
 
@@ -264,7 +265,7 @@ caught   client-hardcoded-color                    (check-client.mjs)
 它错了没人会告诉你 —— 只会在 DSH 里安静地难看。所以把要求写成判据,
 连**"状态卡必须显示能不能回滚 / 卡在哪个 op / 快照失败过没有"**都一起钉住。
 
-**插件半边也有行为测试**(`plugin-tests.mjs`,59 条断言):在 `.harness-run/` 里造一份
+**插件半边也有行为测试**(`plugin-tests.mjs`,62 条断言):在 `.harness-run/` 里造一份
 假的 home 与通道目录,把心跳 / 面包屑 / 快照栈写成**精心构造的那几种状态**,
 再真的去调 `sv_status` / `sv_doctor` / `sv_transpose`,断言输出。
 `check-plugin.mjs` 只验"工具定义合法",不跑业务逻辑 —— 而插件侧最容易错的就是
@@ -346,16 +347,16 @@ caught   client-hardcoded-color                    (check-client.mjs)
 
 ```
 plugin/              DSH 宿主侧 + SV2 侧脚本
-  index.js             11 个 sv_* 工具 + 常驻提示词
+  index.js             15 个 sv_* 工具 + 常驻提示词
   client.js            输入框下的状态卡(浏览器半边)
-  sv/DSHBridge.lua     桥本体(46 个 op)
+  sv/DSHBridge.lua     桥本体(51 个 op)
   sv/DSHPanel.js       侧栏面板
 tools/               离线测试与工具
-  harness.mjs          44 条行为测试
+  harness.mjs          50 条行为测试
   make-mutants.mjs     生成"故意改坏"的副本(桥)
-  check-mutants.mjs    要求每个变异都被抓到(桥,58 个)
+  check-mutants.mjs    要求每个变异都被抓到(桥,73 个)
   make-mutants-js.mjs  生成"故意改坏"的副本(插件 / 面板 / 浏览器)
-  check-mutants-js.mjs 要求每个变异都被抓到(另外三半,12 个)
+  check-mutants-js.mjs 要求每个变异都被抓到(另外三半,26 个)
   check-lua.mjs        语法 + 元数据 + ES5 + emoji 守卫
   check-file.mjs       编码守卫
   check-client.mjs     浏览器半边守卫(主题 token / 字形 / DOM)
