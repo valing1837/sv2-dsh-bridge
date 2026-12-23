@@ -1,0 +1,29 @@
+{
+  "schema": "sv2.ai-tuning-policy/v1",
+  "style": "ballad",
+  "global": {
+    "correctionStrengthScale": 0.9,
+    "expressionScale": 1.05
+  },
+  "notes": [
+    {
+      "index": 3,
+      "action": "preserve",
+      "reason": "句尾哭腔式下滑是有意表达，不修"
+    },
+    {
+      "index": 7,
+      "action": "gentler",
+      "correctionScale": 0.7,
+      "reason": "长音稳定但置信度一般"
+    }
+  ],
+  "renderReview": {
+    "decision": "refine",
+    "focusNoteIndices": [
+      7
+    ],
+    "correctionScale": 0.8,
+    "reason": "渲染后该音仍偏低"
+  }
+}

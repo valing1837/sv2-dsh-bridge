@@ -50,7 +50,7 @@ jobs:
         working-directory: tools
         run: node panel-tests.mjs
 
-      - name: Behavioural harness (44 tests)
+      - name: Behavioural harness (50 tests)
         working-directory: tools
         run: node harness.mjs
 
@@ -61,3 +61,20 @@ jobs:
       - name: Mutation harness — plugin / panel / browser halves
         working-directory: tools
         run: node check-mutants-js.mjs
+
+  python-tests:
+    name: AI Vocal Tuning Engine (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.10', '3.12']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install Python tuning deps (numpy + scipy only)
+        run: python -m pip install -r tools/requirements-vocal-tune.txt
+      - name: Python tuning core tests (synthetic fixtures; not real SV2 render)
+        run: python tools/test_vocal_tune.py

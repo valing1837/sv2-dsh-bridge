@@ -1,0 +1,8 @@
+# AI Vocal Tuning Engine (Python 3.10+)
+numpy>=1.24
+scipy>=1.10
+# Optional F0 backends (NOT installed by default; see docs/AI调音引擎.md):
+# RMVPE (recommended for full mixes): install separately with torch + model weights
+# torchcrepe  (CREPE fallback)
+# praat-parselmouth  (GPLv3+ - evaluate redistribution before bundling)
+# librosa  (pyin cross-check)

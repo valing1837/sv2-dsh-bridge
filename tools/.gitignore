@@ -3,3 +3,6 @@ node_modules/
 # 变异体是**生成物**(make-mutants*.mjs 每次重建),不进库
 .mutants/
 .mutants-js/
+.test-tmp/
+__pycache__/
+*.pyc

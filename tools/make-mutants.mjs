@@ -515,6 +515,26 @@ end`]]],
     'auto_pitch: 大跳滑入的方向搞反(往上跳反而从上方滑入)',
     [['        local dir = (leap > 0) and -1 or 1',
       '        local dir = (leap > 0) and 1 or -1   -- MUTANT: 方向反了']]],
+
+  // ---- 1.0.0:AI Vocal Tuning Engine 桥端安全写入 -----------------------------
+
+  // 默认不再是 dry-run ⇒ 一次普通计划调用就直接改用户工程。
+  ['tuning-apply-dryrun-default-writes',
+    'apply_tuning_plan: dryRun 默认变成 false(默认直接写宿主,破坏"默认只出计划")',
+    [['    error("apply_tuning_plan 需要 pitchDelta 和/或 pitchControl 数组(至少一个)")\n  end\n  local dryRun = args.dryRun ~= false',
+      '    error("apply_tuning_plan 需要 pitchDelta 和/或 pitchControl 数组(至少一个)")\n  end\n  local dryRun = false   -- MUTANT: 默认真写']]],
+
+  // 已有 PitchControlCurve 的确认门被拿掉 ⇒ 未经授权覆盖转录/手画音高线。
+  ['tuning-apply-overwrites-existing-curve',
+    'apply_tuning_plan: 去掉已有 PitchControlCurve 的确认门(未经授权覆盖用户曲线)',
+    [['    if existingCount > 0 and args.allowReplaceExisting ~= true then',
+      '    if false then   -- MUTANT: 确认门被移除']]],
+
+  // 备份没落盘却继续写 ⇒ 出错后 restore 找不到备份。
+  ['tuning-apply-skips-backup',
+    'apply_tuning_plan: 备份写入失败/跳过仍继续改宿主(写坏了无法恢复)',
+    [['  local saved = pitchBackupSave(store)',
+      '  local saved = true   -- MUTANT: 备份不落盘']]],
 ]
 
 function apply(src, subs, name) {

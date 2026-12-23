@@ -561,3 +561,23 @@ node make-mutants.mjs
 * **`TimeAxis:getMeasureMarkAt(measure)` 的参数基准**：假宿主按桥自己的真机实测记录建模成
   **0 起**，并且对任意小节号**合成**一个标记。真机上"没有显式拍号标记的小节"是否也会返回一个标记
   **没有复验**；37 号测试压的是"桥做了 1 起→0 起 转换"这一半（`align-audio-no-measure-minus-one` 变异）。
+
+
+---
+
+## AI Vocal Tuning Engine（1.0.0）
+
+新增 Python 调音核心，详见 [../docs/AI调音引擎.md](../docs/AI调音引擎.md)。
+
+```powershell
+python -m pip install -r requirements-vocal-tune.txt
+python vocal_tune.py analyze --wav vocal.wav --out-dir out/analysis
+python vocal_tune.py tune --mode solo --layout layout.json --bpm 96 --style ballad --out-dir out/solo
+python vocal_tune.py tune --mode reference --layout layout.json --bpm 96 --wav vocal.wav --out-dir out/ref
+python vocal_tune.py verify-render --plan out/ref/tuning-plan.json --wav rendered.wav --out-dir out/ref
+python test_vocal_tune.py          # 38 项 Python 测试（合成信号夹具）
+node harness.mjs                    # 50 项桥测试（含新增 48/49）
+node harness.mjs --only 48,49       # 只跑新调音写入测试
+```
+
+`test_vocal_tune.py` 的音频全部是程序生成的谐波/噪声/合成演唱夹具，用于验证数值与决策性质，**不是**真实歌手录音或真实 SV2 渲染证据；真实渲染验证必须用 `verify-render` 喂真实导出 WAV。

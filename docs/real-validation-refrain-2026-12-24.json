@@ -1,0 +1,655 @@
+{
+  "date": "2026-12-24",
+  "song": "君へとRefrain (对你克制) - 种田梨沙",
+  "copy": "C:\\工程\\SV2代工程\\君へとRefrain (对你克制) - 种田梨沙\\君へとRefrain (对你克制) - 种田梨沙 - 副本.svp",
+  "originalHashPrefix": "54E0077D5D911794",
+  "originalBytes": 219619,
+  "tunedCopyHashPrefix": "434A86FE1E4BE9E0",
+  "tunedCopyBytes": 545396,
+  "originalBackupInWorkspace": ".tmp/refrain-original-backup.svp",
+  "stats": {
+    "bpm": 62,
+    "tracks": 6,
+    "groups": 7,
+    "notes": 486,
+    "spanQuarter": [
+      17.48916667,
+      259.4183333
+    ],
+    "existingPitchControlsBefore": 0
+  },
+  "plan": {
+    "style": "natural_pop",
+    "plannedPass": true,
+    "checks": {
+      "accuracyImprovedOrKept": true,
+      "noLargeJumps": true,
+      "vibratoPreserved": true,
+      "glidePreserved": true,
+      "jitterControlled": true
+    },
+    "referenceNotes": 223,
+    "soloFallbackNotes": 260,
+    "classifications": {
+      "in_tune": 213,
+      "detune": 10,
+      "f0_unreliable": 259,
+      "octave_uncertain": 3,
+      "unvoiced_uncertain": 1
+    },
+    "correctedNotes": 10,
+    "before": {
+      "measuredNotes": 223,
+      "medianAbsErrorCents": 5.341,
+      "meanAbsErrorCents": 9.735,
+      "maxAbsErrorCents": 118.436,
+      "withinTolerance": 213,
+      "inTuneRate": 0.9552
+    },
+    "afterPlanned": {
+      "measuredNotes": 486,
+      "medianAbsErrorCents": 2.66,
+      "meanAbsErrorCents": 5.684,
+      "maxAbsErrorCents": 184.966,
+      "withinTolerance": 469,
+      "inTuneRate": 0.965
+    },
+    "continuity": {
+      "maxStepCentsPer10ms": 75,
+      "p99StepCentsPer10ms": 72.493,
+      "jumpsOver50Cents": 714,
+      "roughnessCents": 9.852
+    },
+    "scores": {
+      "vibratoScore": 0.913,
+      "glideScore": 0.8571
+    },
+    "correction": {
+      "detunedNotes": 10,
+      "improved": 8,
+      "harmed": 20
+    },
+    "pitchControlPoints": 10026,
+    "pitchDeltaPoints": 6208
+  },
+  "apply": {
+    "dryRunId": "lead-060",
+    "writeId": "lead-061",
+    "dryRun": {
+      "existingPitchControlCount": 0,
+      "wouldWritePitchControlPoints": 10026,
+      "blocked": false
+    },
+    "write": {
+      "backupId": "pb3",
+      "backupSaved": true,
+      "verified": true,
+      "written": 10026,
+      "replacedExisting": 0,
+      "anchorQuarter": 17.489167,
+      "anchorPitch": 60.42725,
+      "readBack": {
+        "controlCount": 1,
+        "expectedPoints": 10026,
+        "maxTimeError": 1.700676933e-9,
+        "maxPitchError": 5.676269552e-7
+      },
+      "problems": []
+    }
+  },
+  "previewFiles": {
+    "mixdown": ".tmp/preview-refrain/君へとRefrain_AI调音_自然流行_预览_MixDown.wav",
+    "vocalTrack": ".tmp/preview-refrain/君へとRefrain_AI调音_自然流行_预览_人声轨_未命名音轨.wav",
+    "bytes": 40968296
+  },
+  "renderVerified": {
+    "verificationMode": "real_render",
+    "renderVerified": true,
+    "measuredFrames": 19262,
+    "medianAbsErrorCents": 3.052,
+    "p90AbsErrorCents": 38.966,
+    "maxAbsErrorCents": 3154.573,
+    "withinTolerancePct": 78.51,
+    "toleranceCents": 15,
+    "perNoteAbsMedianOver15": 27,
+    "perNoteAbsMedianOver50": 2,
+    "note": "逐帧含边界/八度错检长尾；per-note median 大多很好(中位3.05c)；未做主观听感验收"
+  },
+  "codeChanges": [
+    "decision: gate jitter-flagged reference notes too (f0_unreliable)",
+    "curves: _limit_step backward-only; disable old symmetric boundary blend",
+    "curves: post-limiter gaussian sigma0.8",
+    "evaluation: reference jitter budget includes style jitter_flag_cents"
+  ],
+  "regression": {
+    "pythonTests": "42/42",
+    "firstSongNaturalPopPlannedPass": true,
+    "firstSongAfterMedian": 3.601,
+    "firstSongAfterInTune": 1
+  },
+  "animeRetune": {
+    "date": "2026-12-24",
+    "why": "用户反馈natural_pop版太平。调研: 2014夏番《グラスリップ》角色歌,永宮幸(CV種田梨沙),唱片公司Lantis角色歌专辑《歌声の欠片》2014-10-29; 作詞rino/作曲編曲山元祐介。评论描述 spirited/upbeat/sexy, long summer days, endless blue skies, fireworks — 不是 ballad, 该更外放、有弹性、有舞台感。",
+    "sources": [
+      "https://infinitemirai.wordpress.com/2017/11/08/insights-in-character-songs-from-glasslip-a-refrain-to-sachi-nagamiya-kimi-e-to-refrain-lyrics/",
+      "http://anison.info/data/song/90514.html",
+      "https://ja.wikipedia.org/wiki/%E3%82%B0%E3%83%A9%E3%82%B9%E3%83%AA%E3%83%83%E3%83%97"
+    ],
+    "style": "anime",
+    "policy": {
+      "style": "anime",
+      "global": {
+        "correctionStrengthScale": 0.65,
+        "expressionScale": 1.35
+      }
+    },
+    "changes": [
+      "switch natural_pop -> anime (outward/bolder)",
+      "policy correctionStrengthScale0.65 so less flattening of natural inflection; expressionScale1.35",
+      "removed post-limiter Gaussian sigma0.8 which softened vibrato/glide"
+    ],
+    "expressionStats": {
+      "natural": {
+        "generatedVibratoNotes": 26,
+        "avgVibratoDepthCents": 15,
+        "humanizeMeanCents": 3.01,
+        "scoopNotes": 35
+      },
+      "animePolicy": {
+        "generatedVibratoNotes": 44,
+        "avgVibratoDepthCents": 26.2,
+        "humanizeMeanCents": 4.6,
+        "scoopNotes": 35
+      }
+    },
+    "planned": {
+      "plannedPass": true,
+      "checks": {
+        "accuracyImprovedOrKept": true,
+        "noLargeJumps": true,
+        "vibratoPreserved": true,
+        "glidePreserved": true,
+        "jitterControlled": true
+      },
+      "summary": {
+        "noteCount": 486,
+        "style": "anime",
+        "styleLabel": "动漫歌曲",
+        "referenceNotes": 223,
+        "soloFallbackNotes": 260,
+        "classifications": {
+          "in_tune": 213,
+          "f0_unreliable": 259,
+          "detune": 10,
+          "octave_uncertain": 3,
+          "unvoiced_uncertain": 1
+        },
+        "correctedNotes": 10,
+        "vibratoPreservedNotes": 23,
+        "glidePreservedNotes": 154,
+        "pitchControlPoints": 10057,
+        "pitchDeltaPoints": 6150
+      },
+      "before": {
+        "measuredNotes": 223,
+        "medianAbsErrorCents": 5.341,
+        "meanAbsErrorCents": 9.735,
+        "maxAbsErrorCents": 118.436,
+        "withinTolerance": 213,
+        "inTuneRate": 0.9552,
+        "toleranceCents": 26
+      },
+      "afterPlanned": {
+        "measuredNotes": 486,
+        "medianAbsErrorCents": 3.582,
+        "meanAbsErrorCents": 6.476,
+        "maxAbsErrorCents": 184.53,
+        "withinTolerance": 467,
+        "inTuneRate": 0.9609,
+        "toleranceCents": 26
+      },
+      "continuity": {
+        "maxStepCentsPer10ms": 75,
+        "p99StepCentsPer10ms": 75,
+        "jumpsOver50Cents": 923,
+        "roughnessCents": 10.844
+      },
+      "scores": {
+        "vibratoScore": 0.913,
+        "glideScore": 0.9429
+      },
+      "correction": {
+        "detunedNotes": 10,
+        "improved": 8,
+        "harmed": 18
+      }
+    },
+    "apply": {
+      "dryRunId": "lead-070",
+      "writeId": "lead-071",
+      "backupId": "pb4",
+      "backupSaved": true,
+      "verified": true,
+      "existingPitchControlCountBefore": 1,
+      "replacedExisting": 1,
+      "written": 10057,
+      "readBack": {
+        "expectedPoints": 10057,
+        "controlCount": 1,
+        "maxTimeError": 1.7e-9,
+        "maxPitchError": 0.00000126
+      }
+    },
+    "hash": {
+      "beforeNaturalTuned": "434A86FE1E4BE9E0",
+      "afterAnime": "AD6E8902EAF7F213",
+      "bytes": 546725,
+      "originalHash": "54E0077D5D911794"
+    },
+    "render": {
+      "files": {
+        "mixdown": ".tmp/preview-refrain-anime/君へとRefrain_AI调音_动漫风_预览_MixDown.wav",
+        "vocalTrack": ".tmp/preview-refrain-anime/君へとRefrain_AI调音_动漫风_预览_人声轨_未命名音轨.wav",
+        "bytes": 40968296
+      },
+      "verificationMode": "real_render",
+      "renderVerified": true,
+      "measuredFrames": 19234,
+      "medianAbsErrorCents": 3.441,
+      "p90AbsErrorCents": 41.114,
+      "maxAbsErrorCents": 3169.745,
+      "withinTolerancePct": 78.27,
+      "perNoteAbsMedianOver15": 28,
+      "note": "音准中位较自然版3.05略让到3.44c以换表现力;仍通过real_render验证。"
+    }
+  },
+  "voiceRetune": {
+    "date": "2026-12-24",
+    "before": {
+      "loudness": 0,
+      "tension": 0,
+      "breathiness": 0,
+      "gender": 0,
+      "toneShift": 0,
+      "vocalModes": {
+        "Sweet": {
+          "pitch": 0,
+          "timbre": 0,
+          "pronunciation": 0
+        }
+      }
+    },
+    "final": {
+      "loudness": -0.3,
+      "tension": 0.1,
+      "breathiness": 0.05,
+      "gender": 0,
+      "toneShift": 0
+    },
+    "requests": [
+      {
+        "id": "lead-100",
+        "set": {
+          "tension": 0.1,
+          "breathiness": 0.05,
+          "loudness": 1.5
+        },
+        "readback": true
+      },
+      {
+        "id": "lead-102",
+        "set": {
+          "loudness": 0.5
+        }
+      },
+      {
+        "id": "lead-103",
+        "set": {
+          "loudness": 0
+        }
+      },
+      {
+        "id": "lead-104",
+        "set": {
+          "loudness": -0.3
+        }
+      }
+    ],
+    "why": "用户同意做一版更外放声线试听。按声线: tension+0.10增加向前张力, breathiness+0.05一点气感; 先试loudness+1.5发现峰值从.9602升到1.0(44样本>=.999)有削波, 逐步退回0/-0.3; 最终人声轨peak.968,0样本>=.999, RMS -17.57→-17.68dB(略低), 音频确实改变。",
+    "clippingCheck": {
+      "note": "人声轨: baseline peak.9602 >=.9990; loudness1.5 peak1.0 >=.99944; loudness0.5 peak1.0 >=.9998; loudness0 >=.9992; final(-0.3) peak.968 >=.9990; mix baseline already >=.9991119 vs final986 (非本次新增)",
+      "result": "final vocal no clipping"
+    },
+    "files": {
+      "mixdown": ".tmp/preview-refrain-anime-voice-final/君へとRefrain_AI调音_动漫风_声线_最终预览_MixDown.wav",
+      "vocalTrack": ".tmp/preview-refrain-anime-voice-final/君へとRefrain_AI调音_动漫风_声线_最终预览_人声轨_未命名音轨.wav",
+      "bytes": 40968296
+    },
+    "hashBeforeVoice": "AD6E8902EAF7F213",
+    "hashAfterVoice": "EFF06AD5524E3F91",
+    "sizeAfter": 546784,
+    "backupBeforeVoice": ".tmp/refrain-anime-before-voice.svp",
+    "note": "没有动 vocalModes Sweet(读到全0,不猜); 没有动 gender/toneShift; voice设置是组默认，之前pitchControl保留。"
+  },
+  "vocalModeRetune": {
+    "date": "2026-12-24",
+    "voicebank": "Mai 2",
+    "availableModes": [
+      "Breathy",
+      "Downer",
+      "Emotional",
+      "Powerful",
+      "Rap",
+      "Sweet"
+    ],
+    "source": "https://sv2.docs.dreamtonics.com/en/vocal-modes",
+    "requestId": "lead-105",
+    "added": {
+      "Powerful": {
+        "pitch": 30,
+        "timbre": 45,
+        "pronunciation": 15
+      },
+      "Emotional": {
+        "pitch": 15,
+        "timbre": 25,
+        "pronunciation": 10
+      }
+    },
+    "left": {
+      "Sweet": {
+        "pitch": 0,
+        "timbre": 0,
+        "pronunciation": 0
+      }
+    },
+    "rationale": "Mai2 six modes official; use Powerful for outward projection and Emotional for color; total 140 <=150 safety budget, 2 modes only; no Breathy/Downer/Rap.",
+    "readBack": {
+      "breathiness": 0.05000000075,
+      "tension": 0.1000000015,
+      "loudness": -0.3000000119,
+      "toneShift": 0,
+      "gender": 0,
+      "vocalModes": {
+        "Emotional": {
+          "pitch": 15,
+          "timbre": 25,
+          "pronunciation": 10
+        },
+        "Powerful": {
+          "pitch": 30,
+          "timbre": 45,
+          "pronunciation": 15
+        },
+        "Sweet": {
+          "pitch": 0,
+          "timbre": 0,
+          "pronunciation": 0
+        }
+      }
+    },
+    "hashBefore": "EFF06AD5524E3F91",
+    "hashAfter": "B9BD97B2357880A2",
+    "sizeAfter": 546933,
+    "backupBefore": ".tmp/refrain-before-vocalmides.svp",
+    "files": {
+      "mixdown": ".tmp/preview-refrain-anime-vocalmode-final/君へとRefrain_AI调音_动漫风_唱法_最终预览_MixDown.wav",
+      "vocalTrack": ".tmp/preview-refrain-anime-vocalmode-final/君へとRefrain_AI调音_动漫风_唱法_最终预览_人声轨_未命名音轨.wav",
+      "bytes": 40968296
+    },
+    "audioCheck": {
+      "voiceOnlyRmsDb": -17.68,
+      "vocalModeRmsDb": -17.53,
+      "voiceOnlyPeak": 0.968,
+      "vocalModePeak": 0.9704,
+      "clippedSamples": 0
+    },
+    "renderAfter": {
+      "verificationMode": "real_render",
+      "renderVerified": true,
+      "measuredFrames": 19182,
+      "medianAbsErrorCents": 3.531,
+      "p90AbsErrorCents": 41.135,
+      "maxAbsErrorCents": 3169.87,
+      "withinTolerancePct": 77.8,
+      "note": "vs voice-only anime 3.441/41.114/78.27 — slight change, still passes."
+    }
+  },
+  "maxVocalModesExperiment": {
+    "date": "2026-12-24",
+    "requestId": "lead-106",
+    "setting": "all six Mai2 vocal modes (Breathy,Downer,Emotional,Powerful,Rap,Sweet) pitch=150 timbre=150 pronunciation=150; tension+0.10 breathiness+0.05 loudness-0.30 unchanged; anime pitch curve",
+    "reason": "用户明确说可以调满/超出合理范围,以人耳听感为准",
+    "hashBefore": "B9BD97B2357880A2",
+    "hashAfter": "D7A3819A2536FC03",
+    "sizeAfter": 547154,
+    "backupBefore": ".tmp/refrain-before-maxmodes.svp",
+    "files": {
+      "mixdown": ".tmp/preview-refrain-anime-maxmodes/君へとRefrain_AI调音_六唱法全150_试听_MixDown.wav",
+      "vocalTrack": ".tmp/preview-refrain-anime-maxmodes/君へとRefrain_AI调音_六唱法全150_试听_人声轨_未命名音轨.wav",
+      "bytes": 40968296
+    },
+    "audioCheck": {
+      "prevModeRmsDb": -17.53,
+      "prevModePeak": 0.9704,
+      "prevModeClipped": 0,
+      "maxModeRmsDb": -16.09,
+      "maxModePeak": 1,
+      "maxModeClippedSamples": 74,
+      "maxMixClippedSamples": 5616
+    },
+    "renderAfter": {
+      "verificationMode": "real_render",
+      "renderVerified": true,
+      "measuredFrames": 18977,
+      "medianAbsErrorCents": 3.691,
+      "p90AbsErrorCents": 41.139,
+      "maxAbsErrorCents": 3107.463,
+      "withinTolerancePct": 77.75
+    }
+  },
+  "boldRetune": {
+    "date": "2026-12-24",
+    "afterUserClarification": "“都调满只是叫你调音不要畏手畏脚的，放开干” ⇒ 把全150压力测试撤回，改为有设计地大胆调",
+    "requests": [
+      "lead-111 set_voice",
+      "lead-112 auto_expression scale2"
+    ],
+    "settings": {
+      "tension": 0.3,
+      "breathiness": 0.12,
+      "loudness": -0.3,
+      "gender": 0,
+      "toneShift": 0,
+      "vocalModes": {
+        "Powerful": {
+          "pitch": 70,
+          "timbre": 110,
+          "pronunciation": 60
+        },
+        "Emotional": {
+          "pitch": 40,
+          "timbre": 70,
+          "pronunciation": 30
+        },
+        "Sweet": {
+          "pitch": 30,
+          "timbre": 30,
+          "pronunciation": 30
+        },
+        "Breathy": {
+          "pitch": 0,
+          "timbre": 0,
+          "pronunciation": 0
+        },
+        "Downer": {
+          "pitch": 0,
+          "timbre": 0,
+          "pronunciation": 0
+        },
+        "Rap": {
+          "pitch": 0,
+          "timbre": 0,
+          "pronunciation": 0
+        }
+      },
+      "autoExpression": {
+        "scale": 2,
+        "written": {
+          "breathiness": 486,
+          "tension": 486,
+          "vibratoEnv": 486
+        },
+        "statsDryRun": {
+          "vibratoEnv": {
+            "mean": 1.0012,
+            "max": 1.131
+          },
+          "breathiness": {
+            "max": 0.168,
+            "mean": 0.0175
+          },
+          "tension": {
+            "max": 0.2,
+            "mean": 0.0188
+          }
+        }
+      }
+    },
+    "hashBefore": "D7A3819A2536FC03",
+    "hashAfter": "E4056874BFF724BE",
+    "sizeAfter": 577714,
+    "backupBefore": ".tmp/refrain-before-bold.svp",
+    "files": {
+      "mixdown": ".tmp/preview-refrain-anime-bold/君へとRefrain_AI调音_放开版_预览_MixDown.wav",
+      "vocalTrack": ".tmp/preview-refrain-anime-bold/君へとRefrain_AI调音_放开版_预览_人声轨_未命名音轨.wav",
+      "bytes": 40968296
+    },
+    "audioCheck": {
+      "prevVoiceOnlyRmsDb": -17.68,
+      "prevPeak": 0.968,
+      "prevClipped": 0,
+      "boldRmsDb": -16.56,
+      "boldPeak": 1,
+      "boldClipped": 35,
+      "boldMixClipped": 3248
+    },
+    "renderAfter": {
+      "verificationMode": "real_render",
+      "renderVerified": true,
+      "measuredFrames": 19236,
+      "medianAbsErrorCents": 3.459,
+      "p90AbsErrorCents": 41.403,
+      "maxAbsErrorCents": 3169.852,
+      "withinTolerancePct": 77.77
+    }
+  },
+  "fxMix": {
+    "date": "2026-12-24",
+    "note": "SV2 脚本 API 没有效果器接口。效果面板参数存在 .svp 的 tracks[0].mixer.fxParams；用 JSON 编辑后经 Explorer 覆盖 + SV2 重新打开生效（reload 后工程指纹变化）。",
+    "before": {
+      "gainDecibel": 2.3,
+      "room": {
+        "enabled": true,
+        "size": 24.75,
+        "reflectionGain": 0
+      },
+      "postRoomEq": {
+        "enabled": false
+      },
+      "compressor": {
+        "enabled": false,
+        "threshold": -10,
+        "ratio": 4,
+        "attack": 0
+      },
+      "reverb": {
+        "enabled": true,
+        "type": "hall",
+        "preDelay": 0.05,
+        "decay": 1.95,
+        "dryWetRatio": 0.42
+      }
+    },
+    "applied": {
+      "postRoomEq": {
+        "enabled": true,
+        "filters": [
+          {
+            "freq": 250,
+            "gain": -2.5,
+            "q": 0.9
+          },
+          {
+            "freq": 3000,
+            "gain": 4,
+            "q": 0.8
+          },
+          {
+            "freq": 9000,
+            "gain": 3,
+            "q": 0.7
+          }
+        ],
+        "lowShelf": {
+          "freq": 120,
+          "gain": -3
+        }
+      },
+      "compressor": {
+        "enabled": true,
+        "attack": 20,
+        "ratio": 3,
+        "threshold": -18
+      },
+      "reverb": {
+        "enabled": true,
+        "type": "hall",
+        "preDelay": 0.06,
+        "decay": 2.2,
+        "dryWetRatio": 0.3
+      },
+      "room": {
+        "enabled": true,
+        "size": 24.75,
+        "reflectionGain": 0
+      },
+      "gainDecibel": -0.5
+    },
+    "gainAdjust": "第一次仅FX后 vocal clipped 1211 (rms -15.92) → track gain 2.3→0 后 clipped47/rms-18.21 → −0.5 后 clipped6/rms−18.71; fxmix -12.92dB clipped1027",
+    "audioCheck": {
+      "beforeFxBold": {
+        "rmsDb": -16.56,
+        "peak": 1,
+        "clipped": 35
+      },
+      "fxGain0": {
+        "rmsDb": -18.21,
+        "clipped": 47
+      },
+      "fxGainMinus05": {
+        "rmsDb": -18.71,
+        "clipped": 6
+      },
+      "spectralCentroidBefore": 3717.3,
+      "after": 4130.8
+    },
+    "hashBefore": "E4056874BFF724BE",
+    "hashAfter": "A9AC636A051C6AE4",
+    "sizeAfter": 577658,
+    "backupBefore": ".tmp/refrain-before-fx.svp",
+    "files": {
+      "mixdown": ".tmp/preview-refrain-anime-mix/君へとRefrain_AI调音_效果混音_预览_MixDown.wav",
+      "vocalTrack": ".tmp/preview-refrain-anime-mix/君へとRefrain_AI调音_效果混音_预览_人声轨_未命名音轨.wav",
+      "bytes": 40968296
+    },
+    "renderAfter": {
+      "verificationMode": "real_render",
+      "renderVerified": true,
+      "measuredFrames": 18403,
+      "medianAbsErrorCents": 2.982,
+      "p90AbsErrorCents": 33.205,
+      "withinTolerancePct": 81
+    }
+  }
+}

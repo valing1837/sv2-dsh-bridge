@@ -1,12 +1,39 @@
-# sv2-dsh-bridge
+# sv2-dsh-bridge · AI Vocal Tuning Engine
 
-**把 Synthesizer V Studio 2 接进 DeepSeek Harness —— 让 AI 助手直接读写工程、调参、审歌词。**
+**把 Synthesizer V Studio 2 接进 DeepSeek Harness —— 让 AI 助手直接读写工程、调参、审歌词；1.0.0 起升级为能分析演唱、判断音准、设计表现并通过渲染回读验证的 AI 调音系统。**
 
 [![CI](https://github.com/valing1837/sv2-dsh-bridge/actions/workflows/ci.yml/badge.svg)](https://github.com/valing1837/sv2-dsh-bridge/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Ops](https://img.shields.io/badge/ops-47-blue.svg)](plugin/sv/DSHBridge.lua)
-[![Tests](https://img.shields.io/badge/tests-47%2F47-brightgreen.svg)](tools/harness.mjs)
-[![Mutants](https://img.shields.io/badge/mutants-68%2F68%20caught-brightgreen.svg)](tools/check-mutants.mjs)
+[![Ops](https://img.shields.io/badge/ops-51-blue.svg)](plugin/sv/DSHBridge.lua)
+[![Tests](https://img.shields.io/badge/tests-50%2F50-brightgreen.svg)](tools/harness.mjs)
+[![Mutants](https://img.shields.io/badge/mutants-73%2F73%20caught-brightgreen.svg)](tools/check-mutants.mjs)
+
+---
+
+## AI Vocal Tuning Engine（1.0.0 核心升级）
+
+旧版 `auto_pitch` 只是固定模板的规则式微表情，历史上两次听感失败（固定幅度/时机的句尾下滑、大跳滑入，以及把原唱采成稀疏控制点交给三次插值产生振铃）。1.0.0 不再把它当主引擎，而是新增一套**分析 → 决策 → 曲线计划 → 安全写入 → 回读 → 真实渲染复验**的系统：
+
+| 模式 | 输入 | 做什么 |
+|---|---|---|
+| **A 参考模式** `--mode reference` | SV2 工程音符 + 原唱 WAV（干声最佳；完整伴奏建议可选 RMVPE 后端） | 定窗 YIN 提 F0/置信度 → 全局偏移/速度对齐 → 逐音测实际起止/稳定段/偏差/颤音/滑音/漂移 → 区分真跑调与有意表现 → 只对中心做比例修正，保留颤音/滑入/音尾形状；气声/低置信音回退到独立表达 |
+| **B 独立模式** `--mode solo` | SV2 工程音符（MIDI/节奏/间隔） | 共享同一决策/曲线核心，按五套风格（自然流行/日系流行/动漫/抒情/电子流行）的**参数区间** + 音符时长/音程/连奏/句尾/旋律方向上下文，逐音设计颤音（延迟进入+渐入渐出）、scoop/portamento、慢漂移、句尾落、低频 humanize |
+
+- **Python 核心** `tools/vocal_tune/`：`audio.py` · `f0.py` · `features.py` · `analysis.py` · `decision.py` · `curves.py` · `styles.py` · `policy.py` · `evaluation.py` · `report.py` · `engine.py`；CLI `tools/vocal_tune.py`。
+- **两种输出不混淆**：`pitch_control` 是绝对 MIDI 轮廓 → `PitchControlCurve`（替代式）；`pitch_delta` 是相对音分 → `pitchDelta` 自动化（参考模式下只是修正包络，独立模式下是表达偏移）。
+- **AI 只做高层决策**：策略 JSON 只能选风格/保留/缩放修正或表达/复查渲染；任何 `pitch/hz/f0/cents/points/curve` 字段一律拒绝，音高采样全部由 DSP 核心计算。
+- **桥端安全写入**：新增 `get_pitch_state` · `apply_tuning_plan` · `restore_pitch_backup` · `list_pitch_backups`（插件工具 `sv_pitch_state` · `sv_tune_apply` · `sv_pitch_restore` · `sv_pitch_backups`）。**默认 dry-run**；已有 `PitchControlCurve` 默认拒绝覆盖，必须用户明确授权 `allowReplaceExisting:true`；写前把原曲线与 `pitchDelta` 基线备份到 `svdsh-pitch-backups-sv.json`；写后逐点回读；`restore_pitch_backup` 恢复（自动化无删点 API，只能恢复逐点值，结构级撤销靠宿主 Ctrl+Z）。
+- **渲染闭环**：`tune` 只产出计划，`renderVerified` 永远 false；真实 SV2 渲染导出 WAV 后运行 `vocal_tune.py verify-render` 重新提 F0 对比目标，超阈值可用 `--refined-plan` 把残差折回下一轮计划。**没有真实渲染音频就不宣称渲染/听感通过**。
+- **验证现状**：`python tools/test_vocal_tune.py` 42 项（合成信号夹具）通过；桥 `harness.mjs` 50/50（新增 48/49 共 72 条断言）；桥变异 73/73；JS 变异 26/26。**2026-12-24 已补真机验证**（SV2 2.3.1 + 用户工程副本）：参考模式真实人声分析暴露内建 YIN 高音离群/时域伸缩问题（全量计划未写入）；高置信 note5 pitchDelta 试点真机写入 verified、渲染后 F0 响应 +63.854c / 命令 +63.894c = 99.94%；发现并修复 restore 误重建 pitch point 的 bug；随后针对真实人声做稳健化优化（离群清洗/可信门控/slew-limit/映射评估），natural_pop 真实切片 plannedPass 由 false→true（median9.365→3.643c，±28c内100%），五风格全 PASS；仍为 planned_only。详见 [docs/真实环境验证记录.md](docs/真实环境验证记录.md)。
+
+```powershell
+python -m pip install -r tools/requirements-vocal-tune.txt
+python tools/vocal_tune.py tune --mode solo --layout layout.json --bpm 96 --style ballad --out-dir out/solo
+python tools/vocal_tune.py tune --mode reference --layout layout.json --bpm 96 --wav vocal.wav --out-dir out/ref
+python tools/vocal_tune.py verify-render --plan out/ref/tuning-plan.json --wav rendered.wav --out-dir out/ref
+```
+
+完整用法、F0 后端（RMVPE/CREPE/Parselmouth/librosa）比较与许可证、AI 策略契约、渲染指标见 **[docs/AI调音引擎.md](docs/AI调音引擎.md)**。 真机调出来的**调音经验与参数速查**见 **[docs/调音经验.md](docs/调音经验.md)**。
 
 ---
 
@@ -30,8 +57,8 @@ Synthesizer V Studio 2 的脚本 API 只给了 `SV` 一个全局对象。能做�
 └──────────────────────────┘                          └──────────────────────────┘
 ```
 
-- **`plugin/sv/`** —— 跑在 SV2 里的 Lua(桥,47 个 op)和 JS(侧栏面板)
-- **`plugin/`** —— 跑在 DSH 里的宿主插件(11 个工具 + 常驻提示词 + 输入框下的状态卡)
+- **`plugin/sv/`** —— 跑在 SV2 里的 Lua(桥,51 个 op)和 JS(侧栏面板)
+- **`plugin/`** —— 跑在 DSH 里的宿主插件(15 个工具 + 常驻提示词 + 输入框下的状态卡)
 
 没有网络通信:两边靠**固定文件名的轮询**交换 JSONL。
 这绕开了 SV2 沙箱不给 socket 的限制。
@@ -40,7 +67,7 @@ Synthesizer V Studio 2 的脚本 API 只给了 `SV` 一个全局对象。能做�
 
 ## 能做什么
 
-47 个 op,按用途分组:
+51 个 op,按用途分组:
 
 | 类别 | op |
 |---|---|
@@ -48,6 +75,7 @@ Synthesizer V Studio 2 的脚本 API 只给了 `SV` 一个全局对象。能做�
 | **音符** | `get_notes` · `get_selected_notes` · `get_layout` · `write_notes` · `set_note_attrs` · `split_notes` · `delete_notes` · `transpose_selected` · `select_notes` |
 | **歌词** | `set_lyrics` · `apply_lyrics` · `align_lyrics` · `check_lyrics` |
 | **布局** | `quantize` · `get_pit` · `write_pit` · `clear_pit` |
+| **AI 调音** | `get_pitch_state` · `apply_tuning_plan` · `restore_pitch_backup` · `list_pitch_backups`（安全写入/备份/恢复；`auto_pitch` 旧规则模块保留兼容） |
 | **调参** | `auto_tone_shift` · `auto_expression` · `get_automation` · `set_automation` · `get_voice` · `set_voice` |
 | **声库** | `list_voices` · `list_voice_presets` |
 | **音频** | `get_audio_tracks` · `align_audio` |
@@ -182,11 +210,11 @@ node panel-tests.mjs       # 面板半边:布局 / 最窄侧栏 / 刷新纪律 /
 
 ## 测试
 
-**47 条行为测试**,跑在一个离线装置上:
+**50 条行为测试**,跑在一个离线装置上:
 [fengari](https://github.com/fengari-lua/fengari)(纯 JS 的 Lua 5.4)执行真的桥代码,
 配一个假宿主(`tools/fake-sv.lua`),不需要开 SV2。
 
-**66 个变异,每个都必须让测试变红。**
+**73 个变异,每个都必须让测试变红。**
 
 一个从没红过的测试套件不是证据。`tools/make-mutants.mjs` 把**真实发生过的 bug**
 打进桥的副本,`check-mutants.mjs` 逐个跑,要求全部被抓到:
@@ -197,7 +225,7 @@ caught   split-notes-ascending.lua
 caught   restore-remove-ascending.lua
 caught   dir-candidates-windows-only.lua
 ...
-68/68 个变异被抓到
+73/73 个变异被抓到
 ✓ 测试套件确实会失败(不是永远绿的摆设)
 ```
 
@@ -306,7 +334,7 @@ caught   client-hardcoded-color                    (check-client.mjs)
 | `getVoice()` 只读显式值 | 继承来的唱法读不出来 ⇒ 请用户在面板点一下 |
 | **没有保存接口** | 26 个类全查过 ⇒ 助手**没法**替你保存工程 |
 | `io.popen` 已封锁 | 它冻过宿主 ⇒ 声库名只能问用户 |
-| `pitchDelta` 不要碰 | 它是手画音高线,写它会覆盖转录的演唱 |
+| 音高曲线 | `pitchDelta`（相对音分自动化）与 `PitchControlCurve`（绝对手画线）不是一回事；AI 计划走 `apply_tuning_plan`，默认 dry-run、写前备份、回读；`write_pit` 保留兼容但默认清空已有曲线，不要直接用它写 AI 计划 |
 | `mouthOpening` 本机不支持 | 文档列了但宿主没有 —— **文档 ≠ 本机能力** |
 | **macOS 未经真机验证** | 桥已经不再依赖 Windows 专有的环境变量与分隔符(会挑 `~/.dsh/sv-bridge`),判据由离线测试台在**两个平台**上守着;但真机只有 Windows 跑过 |
 | 快照的边界 | `sv_undo` 覆盖**音符层 + 属性层 + 编排布局**(组的新建/删除/移动/几何都能回滚);组库里的孤儿数据、自动化曲线、声音属性、速度与拍号标记还没有回滚点 —— 返回里逐条写明 |
@@ -333,6 +361,10 @@ tools/               离线测试与工具
   check-client.mjs     浏览器半边守卫(主题 token / 字形 / DOM)
   plugin-tests.mjs     插件半边行为测试(模拟的桥状态)
   panel-tests.mjs      面板半边离线测试(假 SV:布局 / 最窄宽度 / 刷新纪律)
+  vocal_tune.py       AI 调音 CLI(分析/计划/渲染复验)
+  vocal_tune/          AI Vocal Tuning Engine Python 核心
+  test_vocal_tune.py  42 项 Python 测试(合成信号)
+  requirements-vocal-tune.txt  numpy/scipy 依赖
   analyze-audio.py     BPM / 首拍分析
   analyze-chords.py    和弦分析
   import-musicxml.py   乐谱导入(9 道护栏 + 77 条自测)
@@ -341,6 +373,8 @@ docs/                文档
   PACKAGE-README.md    分发包说明(打包模板)
   全参流程.md           调参标准作业程序(写给本仓库的使用者)
   AGENT-PROMPT.md      **通用 agent 提示词** —— 不绑工具名,可给任何 agent 用
+  AI调音引擎.md         AI 调音引擎架构/F0 选型/策略/写入协议/渲染闭环/已知限制
+  调音经验.md           放开手脚的调音经验与参数速查(2026-12-24 真机)
   音频转音符.md         音频转音符的管线笔记
 probe/               真机探针脚本
 ```

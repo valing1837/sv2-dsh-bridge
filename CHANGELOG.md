@@ -14,6 +14,42 @@
 
 ---
 
+## [1.0.0] — AI Vocal Tuning Engine
+
+### 2026-12-24 调音经验（docs/调音经验.md）
+- 真机两首歌的调音复盘：先查歌的来历定风格 → reference 计划 → 声线/唱法/包络/效果器大胆叠 → 每版导出人声轨+全混给人耳听，用 RMS/削波/verify_render 当安全网。
+- 用户口径：不要被“合理范围”框住，听感为准。含参数速查、踩坑、逐版 hash/数字。
+
+
+从"按规则画音高线"升级为分析 → 调音决策 → 曲线计划 → 安全写入 → 回读 → 渲染复验的智能调音系统。
+
+### 2026-12-24 真机反馈优化
+- 加启动提示：main() 成功后 `SV:showMessageBoxAsync` 弹「DSH Bridge 已启动」含版本/宿主/Lua/通道路径/心跳已写入；fatal 弹失败原因。仅异步、pcall，不阻塞桥。已部署 hash 75B4867B…。
+- 真实人声初跑 `plannedPass=false`；加宽窗可逆离群清洗、`f0_unreliable` 门控、75c/10ms slew-limit、按映射稳定段比较颤音后，natural_pop 真实切片 **plannedPass=true**：可信18音 before median 9.365c → after median 3.643c / mean6.014 / max25.591 / ±28c 内100%；五风格全 PASS。仍为 planned_only，未重写SV2/未重渲染。见 `docs/真实环境验证记录.md`。
+
+### 新增(Python 核心, `tools/vocal_tune/` + `tools/vocal_tune.py`)
+- **音频/特征**：WAV 16/24/32 PCM + 32/64 float/多声道解析、带限重采样、高通；定窗 YIN F0（置信度、自适应能量门限、孤立八度修复）；有声段、趋势、颤音最小二乘拟合（速率/深度/周期/R²）、scoop/fall 滑音、抖动、异常尖峰。
+- **参考模式**：全局偏移/速度比例投票对齐 + 逐音实际起止/稳定段/偏差/分类；区分 in_tune、detune、octave_uncertain、unvoiced_uncertain、natural_drift、vibrato、glide、expressive_bend；每音平滑中心偏移只按比例修正，保留原唱颤音/滑音/漂移形状；气声/低置信音回退到独立表达；边界短桥避免台阶不连续。
+- **独立模式**：五套风格预设（自然流行/日系流行/动漫/抒情/电子流行）只提供参数区间；逐音按上下文与确定性哈希抽取颤音/滑入/portamento/漂移/句尾落/humanize；两种模式共用决策与连续曲线核心。
+- **两种输出**：`pitch_control`（绝对 MIDI → PitchControlCurve）与 `pitch_delta`（相对音分 → pitchDelta 自动化；参考模式仅修正包络，独立模式为表达偏移）；RDP 简化 + 最大间隔约束，避免稀疏控制点振铃。
+- **AI 策略层**：`docs/ai-policy.example.json`；白名单校验，禁止 LLM 输出任何原始音高/曲线数据，只能选风格、保留/缩放修正或表达、复查渲染。
+- **评估与报告**：前后音准、连续性（相邻 10ms 步进/跳变）、粗糙度、颤音/滑音保留评分、修正改善/误伤计数；无依赖 SVG + HTML 报告；`verify-render` 从真实渲染 WAV 重新提 F0 对比目标并生成反馈计划；`closed_loop` 测试替身明确标 `simulated_render`。
+
+### 新增(桥/插件安全写入)
+- 桥 0.8.5 → **1.0.0**：`get_pitch_state` · `apply_tuning_plan` · `restore_pitch_backup` · `list_pitch_backups`。
+- `apply_tuning_plan`：默认 dry-run；已有 `PitchControlCurve` 未经显式 `allowReplaceExisting:true` 不覆盖；写前把原曲线与 pitchDelta 基线保存到 `svdsh-pitch-backups-sv.json`（最近 8 份），备份失败不写；写后逐点回读 `verified`；恢复自动化只能回写逐点值（无删点 API，如实披露）。
+- 插件新增 `sv_pitch_state` / `sv_tune_apply` / `sv_pitch_restore` / `sv_pitch_backups`（共 15 个工具）；提示词与「SV 控制台」persona 从"一律别碰音高"更新为"默认不凭感觉动；明确要求调音高时走 AI 引擎 dry-run → 授权 → 回读 → 真实渲染复验"；`auto_pitch` 保留为基础规则模块。
+- 随包新增 `docs/AI调音引擎.md` 与策略示例；README/全参流程/音高对照同步。
+
+### 测试
+- `tools/test_vocal_tune.py`：**42 项**通过（合成谐波/噪声与合成演唱 WAV 夹具；不冒充真实歌手录音或真机渲染）。
+- `tools/harness.mjs`：47 → **50 项**（新增 48/49 共 72 条断言：dry-run 不写、确认门、备份、逐点回读、恢复、非法输入 fail-closed、音符不被 pitchDelta 改动）；`--only 48,49` 支持聚焦运行；请求投递对宿主瞬时响应丢失做幂等重放加固。
+- 桥变异 70 → **73**（新增 dry-run 默认真写、绕过已有曲线确认门、跳过备份落盘三条，均被抓到）；JS 变异 **26/26**；`check-lua/check-plugin/check-file/plugin-tests` 全绿。
+- CI 增加 Python 测试 job。
+- ⚠️ 初始发布时真实 SV2 渲染未执行；**2026-12-24 已补真机验证**（SV2 2.3.1 + 用户副本）：参考模式真实人声分析暴露内建 YIN 高音段离群/时域伸缩问题，全量计划 plannedPass=false 未写入；取高置信 note5 做 pitchDelta 试点，桥备份 pb1/回读 verified、真机渲染后 F0 变化 +63.854c（命令 +63.894c，响应99.94%）。真机发现 `restore_pitch_backup` 对 pitchDelta-only 备份误重建 130 个 point 的 bug，已修复并在重启后的真机上复测通过（旧备份 pb1 恢复后 130 个 point 仍为 point、removedControls=0）；副本已恢复原始字节。详见 `docs/真实环境验证记录.md`。
+
+---
+
 ## [0.9.6] — 2026-10-11
 
 用户给人声干声:"调一下工程的音高曲线,有些唱起来很不对劲"。于是把"哪里不对劲"

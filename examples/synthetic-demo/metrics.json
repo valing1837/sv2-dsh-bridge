@@ -1,0 +1,79 @@
+{
+  "verificationMode": "planned_only",
+  "before": {
+    "measuredNotes": 5,
+    "medianAbsErrorCents": 12.413,
+    "meanAbsErrorCents": 31.057,
+    "maxAbsErrorCents": 81.722,
+    "withinTolerance": 3,
+    "inTuneRate": 0.6,
+    "toleranceCents": 28.0
+  },
+  "afterPlanned": {
+    "measuredNotes": 6,
+    "medianAbsErrorCents": 7.97,
+    "meanAbsErrorCents": 9.967,
+    "maxAbsErrorCents": 25.346,
+    "withinTolerance": 6,
+    "inTuneRate": 1.0,
+    "toleranceCents": 28.0
+  },
+  "continuity": {
+    "samples": 391,
+    "maxStepCentsPer10ms": 85.873,
+    "p99StepCentsPer10ms": 58.987,
+    "jumpsOver50Cents": 6,
+    "roughnessCents": 6.604
+  },
+  "preservation": {
+    "vibratoScore": 1.0,
+    "glideScore": 1.0,
+    "details": [
+      {
+        "index": 0,
+        "beforeRateHz": 5.406,
+        "beforeDepthCents": 13.113,
+        "afterRateHz": 5.102,
+        "afterDepthCents": 13.418,
+        "preserved": true
+      },
+      {
+        "index": 3,
+        "beforeRateHz": 5.193,
+        "beforeDepthCents": 13.461,
+        "afterRateHz": 5.18,
+        "afterDepthCents": 18.907,
+        "preserved": true
+      },
+      {
+        "index": 0,
+        "kind": "scoop",
+        "beforeExcursionCents": -113.36,
+        "afterExcursionCents": -110.75,
+        "ratio": 0.977,
+        "preserved": true
+      }
+    ]
+  },
+  "correction": {
+    "detunedNotes": 2,
+    "improved": 2,
+    "harmed": 0,
+    "octaveUncertainFlaggedNotCorrected": 0,
+    "unvoicedFallbackNotes": 1
+  },
+  "jitter": {
+    "beforeCents": 1.648,
+    "afterCents": 6.604
+  },
+  "checks": {
+    "accuracyImprovedOrKept": true,
+    "noLargeJumps": true,
+    "vibratoPreserved": true,
+    "glidePreserved": true,
+    "jitterControlled": true
+  },
+  "plannedPass": true,
+  "renderVerified": false,
+  "note": "These metrics evaluate the PLANNED contour. A render must be re-analysed with verify-render before claiming audible success."
+}

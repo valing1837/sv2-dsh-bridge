@@ -201,13 +201,18 @@ DSH ⇄ SV2 桥(常驻 Lua / 文件通道)  v0.1.0
 --            ⚠️ 只存宿主真给过的键 ⇒ 大多数音符这里是 nil,快照不会因此变胖。
 --            ⚠️ 比对是**单向包含**:宿主写回时会把"没写过"的键标记成"写过"(值其实一样),
 --               那是回滚动作的痕迹、不算错;但值不对一定报。
+--    1.0.0 = **AI Vocal Tuning Engine 桥端安全写入**:`get_pitch_state` / `apply_tuning_plan` /
+--            `restore_pitch_backup` / `list_pitch_backups`。默认 dry-run;写前备份原
+--            PitchControlCurve 与 pitchDelta 基线;已有手画/转录曲线必须显式
+--            allowReplaceExisting=true 才允许替换;写后逐点回读。旧 `auto_pitch` 保留兼容,
+--            但只作为基础规则模块,不再是主调音引擎。
 --    0.8.5 = **`auto_pitch`(音高微表情)**。写 `pitchDelta` 曲线(单位音分,**相对**偏移):
 --            句尾下滑 / 大跳从对侧滑入 / 句中长音轻微下坠。规则在纯函数 `pitchPlan` 里
 --            (可用拍喂合成数据离线测)。
 --            ⚠️ 相对偏移 ⇒ **音符音高一点没动**;转录的音高/颤音/滑音全在 ✓。
 --            ⚠️ 与 `PitchControlCurve`(手画线,`get_pit`/`write_pit`)**不是一回事**:
 --               后者是替代、会盖掉转录 ⇒ 动手前先 get_pit 看有没有曲线。
-local BRIDGE_VERSION = "0.8.5"
+local BRIDGE_VERSION = "1.0.0"
 local PROTOCOL = 1
 
 local CFG = {
@@ -5621,6 +5626,570 @@ function OPS.restore(args)
   }
 end
 
+-- ============================================================================
+-- 5d. AI Vocal Tuning Engine 的曲线写入 / 备份 / 恢复(1.0.0)
+--
+-- 为什么另起一套而不是直接复用 write_pit / set_automation:
+--   · 旧 write_pit 默认清空本组已有 PitchControlCurve ⇒ 对转录/手画曲线是破坏性的;
+--   · 自动化曲线不进音符快照,写坏了 sv_undo 救不了;
+--   · AI 引擎输出的是稠密连续曲线(数千点),写前必须先备份、写后必须回读比对。
+-- 新入口 apply_tuning_plan:
+--   · 默认 dryRun=true;要真写必须显式 dryRun=false;
+--   · 已有 PitchControlCurve 时默认拒绝覆盖,必须显式 allowReplaceExisting=true;
+--   · 写前把原 PitchControlCurve(锚点/音高/全部点)与 pitchDelta 在将写入位置的基线
+--     存到 svdsh-pitch-backups-sv.json;备份写不成功就不动宿主;
+--   · 写后逐点回读: PitchControlCurve 比绝对音高,pitchDelta 比 cents 值;
+--   · restore_pitch_backup 可恢复原曲线;自动化没有删点 API,只能把写入位置的值
+--     写回基线(逐点值一致,但新增的控制点结构会留下)⇒ 返回里如实写明。
+-- ============================================================================
+
+local PITCH_BACKUP_FILE = "svdsh-pitch-backups-sv.json"
+local PITCH_BACKUP_MAX = 8
+local PITCH_POINT_MAX = 30000
+
+local function pitchBackupPath() return joinPath(PATH.dir, PITCH_BACKUP_FILE) end
+
+local function pitchBackupLoad()
+  local raw = readFile(pitchBackupPath())
+  if raw == nil or #raw == 0 then return { seq = 0, items = {} } end
+  local ok, obj = pcall(jdec, raw)
+  if not ok or type(obj) ~= "table" or type(obj.items) ~= "table" then
+    log("音高备份文件解析失败 ⇒ 当作空 store(" .. tostring(pitchBackupPath()) .. ")")
+    return { seq = 0, items = {} }
+  end
+  return obj
+end
+
+local function pitchBackupSave(store)
+  return writeAtomic(pitchBackupPath(), jenc(store))
+end
+
+-- 按位置找目标组(与 set_automation 同一规则:不给就当前组)
+local function pitchTargetGroup(args)
+  local grp
+  if args ~= nil and (args.groupIndex ~= nil or args.trackIndex ~= nil) then
+    local _, g2 = groupAt(args.trackIndex or 0, args.groupIndex or 0)
+    grp = g2
+  else
+    local _, g1 = currentGroup()
+    grp = g1
+  end
+  if grp == nil then
+    error("找不到目标组。给了 trackIndex/groupIndex 就检查这两个值(都是 0 起);没给就先在 SV2 里点选一个组。")
+  end
+  return grp
+end
+
+-- 原样抓下当前组的全部 PitchControlCurve(用于备份/恢复)
+local function capturePitchControls(grp)
+  local out = {}
+  if not has(grp, "getNumPitchControls") then return out end
+  local n = num(call(grp, "getNumPitchControls")) or 0
+  for i = 1, n do
+    local pc = call(grp, "getPitchControl", i)
+    if pc ~= nil then
+      local item = {
+        position = num(call(pc, "getPosition")) or 0,
+        pitch = num(call(pc, "getPitch")) or 0,
+        points = {},
+        kind = has(pc, "getPoints") and "curve" or "point",
+      }
+      if has(pc, "getPoints") then
+        local raw = call(pc, "getPoints")
+        if type(raw) == "table" then
+          for k = 1, #raw do
+            local pair = raw[k]
+            if type(pair) == "table" then
+              item.points[#item.points + 1] = { tonumber(pair[1]) or 0, tonumber(pair[2]) or 0 }
+            end
+          end
+        end
+      end
+      out[#out + 1] = item
+    end
+  end
+  return out
+end
+
+local function isFiniteNumber(v)
+  return type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge
+end
+
+-- ---- get_pitch_state ------------------------------------------------------
+-- 只读: PitchControlCurve 概览 + pitchDelta 采样。AI 引擎/插件写前先看这里。
+-- args: { trackIndex?, groupIndex?, stepQuarter?=0.25, endQuarter? }
+function OPS.get_pitch_state(args)
+  args = args or {}
+  local grp = pitchTargetGroup(args)
+  local ref = nil
+  if args.groupIndex ~= nil or args.trackIndex ~= nil then
+    ref = select(1, groupAt(args.trackIndex or 0, args.groupIndex or 0))
+  else
+    ref = select(1, currentGroup())
+  end
+  local QUARTER = tonumber(SV and SV.QUARTER) or 705600000
+  local supported = has(grp, "getNumPitchControls") and has(grp, "getPitchControl")
+  local controls = {}
+  local count = 0
+  if supported then
+    count = num(call(grp, "getNumPitchControls")) or 0
+    for i = 1, count do
+      local pc = call(grp, "getPitchControl", i)
+      if pc ~= nil then
+        local pos = num(call(pc, "getPosition")) or 0
+        local anchor = num(call(pc, "getPitch")) or 0
+        local item = { index = i - 1, positionQuarter = pos / QUARTER, anchorPitch = anchor, kind = "point", pointCount = 0 }
+        if has(pc, "getPoints") then
+          local pts = call(pc, "getPoints")
+          if type(pts) == "table" then
+            item.kind = "curve"
+            item.pointCount = #pts
+          end
+        end
+        controls[#controls + 1] = item
+      end
+    end
+  end
+
+  local pdAvailable = false
+  local samples = {}
+  if has(grp, "getParameter") then
+    local auto = call(grp, "getParameter", "pitchDelta")
+    if auto ~= nil then
+      pdAvailable = true
+      local step = tonumber(args.stepQuarter) or 0.25
+      if step <= 0 then step = 0.25 end
+      local startQ = 0
+      local endQ = tonumber(args.endQuarter)
+      if endQ == nil then
+        local dur = 0
+        if ref ~= nil then dur = num(call(ref, "getDuration")) or 0 end
+        endQ = blickToQuarter(dur)
+        if endQ <= 0 then endQ = 0.25 end
+      end
+      local at, guard = startQ, 0
+      while at <= endQ + 1e-9 and guard < 4096 do
+        samples[#samples + 1] = { atQuarter = at, value = num(call(auto, "get", at * QUARTER)) }
+        at = at + step
+        guard = guard + 1
+      end
+    end
+  end
+
+  return {
+    groupName = call(grp, "getName"),
+    groupUuid = call(grp, "getUUID"),
+    pitchControlSupported = supported,
+    pitchControlCount = count,
+    pitchControls = controls,
+    manualCurvePresent = count > 0,
+    pitchDeltaAvailable = pdAvailable,
+    pitchDelta = { stepQuarter = tonumber(args.stepQuarter) or 0.25, samples = samples },
+  }
+end
+
+-- ---- apply_tuning_plan ----------------------------------------------------
+-- args: {
+--   pitchDelta?:     [{ atQuarter, cents }]      -- 相对音分,写到 pitchDelta 自动化
+--   pitchControl?:   [{ atQuarter, pitch }]      -- 绝对 MIDI 音高,写到一条新的 PitchControlCurve
+--   dryRun?:         true(默认) | false
+--   allowReplaceExisting?: false(默认) | true    -- 明确授权替换已有 PitchControlCurve
+--   guardQuarter?:   0.0625                      -- pitchDelta 首尾回基线的外沿宽度
+--   trackIndex?, groupIndex?
+-- }
+function OPS.apply_tuning_plan(args)
+  args = args or {}
+  local pd, pc = args.pitchDelta, args.pitchControl
+  if pd == nil and pc == nil then
+    error("apply_tuning_plan 需要 pitchDelta 和/或 pitchControl 数组(至少一个)")
+  end
+  local dryRun = args.dryRun ~= false
+
+  -- ① 纯参数校验:碰宿主之前全部做完
+  local pdPlan, pcPlan = nil, nil
+  if pd ~= nil then
+    if type(pd) ~= "table" or #pd == 0 then error("pitchDelta 必须是非空数组 [{atQuarter,cents}]") end
+    if #pd > PITCH_POINT_MAX then error("pitchDelta 点数 " .. #pd .. " 超过上限 " .. PITCH_POINT_MAX) end
+    pdPlan = {}
+    for i = 1, #pd do
+      local q = pd[i]
+      if type(q) ~= "table" then error("pitchDelta[" .. i .. "] 必须是对象") end
+      local at = tonumber(q.atQuarter); if at == nil then at = tonumber(q.at) end
+      local cents = tonumber(q.cents); if cents == nil then cents = tonumber(q.value) end
+      if at == nil or cents == nil then error("pitchDelta[" .. i .. "] 需要 atQuarter 与 cents") end
+      if not isFiniteNumber(at) or not isFiniteNumber(cents) then error("pitchDelta[" .. i .. "] 不是有限数字") end
+      if at < 0 then error("pitchDelta[" .. i .. "].atQuarter 不能为负") end
+      if cents < -1200 or cents > 1200 then error("pitchDelta[" .. i .. "].cents=" .. tostring(cents) .. " 超出 -1200..1200") end
+      pdPlan[#pdPlan + 1] = { at = at, value = cents }
+    end
+    table.sort(pdPlan, function(a, b) return a.at < b.at end)
+    for i = 2, #pdPlan do
+      if pdPlan[i].at == pdPlan[i - 1].at then error("pitchDelta 在 " .. tostring(pdPlan[i].at) .. " 拍有重复位置") end
+    end
+  end
+  if pc ~= nil then
+    if type(pc) ~= "table" or #pc == 0 then error("pitchControl 必须是非空数组 [{atQuarter,pitch}]") end
+    if #pc > PITCH_POINT_MAX then error("pitchControl 点数 " .. #pc .. " 超过上限 " .. PITCH_POINT_MAX) end
+    if #pc < 2 then error("pitchControl 至少需要 2 个点才能构成曲线") end
+    pcPlan = {}
+    for i = 1, #pc do
+      local q = pc[i]
+      if type(q) ~= "table" then error("pitchControl[" .. i .. "] 必须是对象") end
+      local at = tonumber(q.atQuarter); if at == nil then at = tonumber(q.at) end
+      local pitch = tonumber(q.pitch); if pitch == nil then pitch = tonumber(q.value) end
+      if at == nil or pitch == nil then error("pitchControl[" .. i .. "] 需要 atQuarter 与 pitch") end
+      if not isFiniteNumber(at) or not isFiniteNumber(pitch) then error("pitchControl[" .. i .. "] 不是有限数字") end
+      if at < 0 then error("pitchControl[" .. i .. "].atQuarter 不能为负") end
+      if pitch < 0 or pitch > 127 then error("pitchControl[" .. i .. "].pitch=" .. tostring(pitch) .. " 超出 0..127") end
+      pcPlan[#pcPlan + 1] = { at = at, pitch = pitch }
+    end
+    table.sort(pcPlan, function(a, b) return a.at < b.at end)
+    for i = 2, #pcPlan do
+      if pcPlan[i].at == pcPlan[i - 1].at then error("pitchControl 在 " .. tostring(pcPlan[i].at) .. " 拍有重复位置") end
+    end
+  end
+
+  local grp = pitchTargetGroup(args)
+  local QUARTER = tonumber(SV and SV.QUARTER) or 705600000
+  local existing = capturePitchControls(grp)
+  local existingCount = #existing
+
+  -- API 能力检查(只读 has 字段,不试调用)
+  if pcPlan ~= nil then
+    if not (has(grp, "getNumPitchControls") and has(grp, "addPitchControl")) then
+      error("本宿主没有 PitchControl API(addPitchControl 系 SV2 2.1.0+)")
+    end
+    if existingCount > 0 and args.allowReplaceExisting ~= true then
+      if dryRun then
+        return {
+          dryRun = true, blocked = true, requiresConfirmation = true,
+          existingPitchControlCount = existingCount,
+          wouldWritePitchControlPoints = #pcPlan, wouldWritePitchDeltaPoints = pdPlan and #pdPlan or 0,
+          groupName = call(grp, "getName"), groupUuid = call(grp, "getUUID"),
+          note = "本组已有 " .. existingCount .. " 条 PitchControlCurve(可能是转录或手画)。默认不覆盖:确认要替换后传 allowReplaceExisting=true;dry-run 未写任何东西。",
+        }
+      end
+      error("EXISTING_PITCH_CURVE: 本组已有 " .. existingCount .. " 条 PitchControlCurve(可能是转录或手画的)。" ..
+            "覆盖前必须征得用户同意并显式传 allowReplaceExisting=true;本次未写任何东西。")
+    end
+    if existingCount > 0 and not has(grp, "removePitchControl") then
+      error("本宿主没有 removePitchControl,无法安全替换已有曲线(拒绝写入)")
+    end
+  end
+  if pdPlan ~= nil then
+    if not has(grp, "getParameter") then error("本宿主没有 getParameter,无法写 pitchDelta") end
+    resolveAutomationRange({ type = "pitchDelta" })
+  end
+
+  if dryRun then
+    return {
+      dryRun = true, blocked = false, requiresConfirmation = false,
+      groupName = call(grp, "getName"), groupUuid = call(grp, "getUUID"),
+      existingPitchControlCount = existingCount,
+      wouldWritePitchControlPoints = pcPlan and #pcPlan or 0,
+      wouldWritePitchDeltaPoints = pdPlan and #pdPlan or 0,
+      wouldReplaceExistingCurves = (pcPlan ~= nil and existingCount > 0),
+      allowReplaceExisting = args.allowReplaceExisting == true,
+      note = "只出计划,未写任何东西。要真写把 dryRun 设为 false;真写前会先备份原曲线。",
+    }
+  end
+
+  -- ② 真写前先读 pitchDelta 基线并保存备份。备份失败 ⇒ 不动宿主。
+  local auto = nil
+  local baseline = {}
+  local guard = tonumber(args.guardQuarter) or 0.0625
+  if guard <= 0 then guard = 0.0625 end
+  local beforeQ, afterQ = nil, nil
+  if pdPlan ~= nil then
+    auto = automationOf(grp, "pitchDelta")
+    if auto == nil then error("getParameter(\"pitchDelta\") 返回 nil") end
+    local function addBaseline(q)
+      local key = string.format("%.9f", q)
+      for i = 1, #baseline do if baseline[i].key == key then return end end
+      local v = num(call(auto, "get", q * QUARTER))
+      if v == nil then v = 0 end
+      baseline[#baseline + 1] = { key = key, at = q, value = v }
+    end
+    beforeQ = pdPlan[1].at - guard
+    if beforeQ < 0 then beforeQ = 0 end
+    afterQ = pdPlan[#pdPlan].at + guard
+    addBaseline(beforeQ)
+    for i = 1, #pdPlan do addBaseline(pdPlan[i].at) end
+    addBaseline(afterQ)
+  end
+
+  local function baseAt(q)
+    for i = 1, #baseline do if baseline[i].at == q then return baseline[i].value end end
+    return num(call(auto, "get", q * QUARTER))
+  end
+
+  local store = pitchBackupLoad()
+  store.seq = (tonumber(store.seq) or 0) + 1
+  local rec = {
+    id = "pb" .. tostring(store.seq), ts = os.time(), seq = store.seq,
+    groupUuid = call(grp, "getUUID"), groupName = call(grp, "getName"),
+    pitchControls = existing,
+    pitchDeltaBaseline = baseline,
+    hadPitchDeltaWrite = pdPlan ~= nil,
+    wrotePitchControl = pcPlan ~= nil,
+  }
+  store.items[#store.items + 1] = rec
+  while #store.items > PITCH_BACKUP_MAX do table.remove(store.items, 1) end
+  local saved = pitchBackupSave(store)
+  if not saved then
+    error("音高曲线备份写入失败 ⇒ 拒绝写入(没有动宿主)。路径:" .. tostring(pitchBackupPath()))
+  end
+
+  local proj = project()
+  if proj == nil then error("no project") end
+  call(proj, "newUndoRecord")
+
+  local result = {
+    dryRun = false, backupId = rec.id, backupSaved = true,
+    groupName = call(grp, "getName"), groupUuid = call(grp, "getUUID"),
+    existingPitchControlCountBefore = existingCount,
+  }
+
+  -- ③ 写 PitchControlCurve:先(经授权)清旧,再建一条新的
+  if pcPlan ~= nil then
+    local removed = 0
+    if existingCount > 0 then
+      for i = existingCount, 1, -1 do
+        call(grp, "removePitchControl", i)
+        removed = removed + 1
+      end
+    end
+    local anchorQ = pcPlan[1].at
+    local anchorPitch = pcPlan[1].pitch
+    local pts = {}
+    for i = 1, #pcPlan do
+      pts[i] = { (pcPlan[i].at - anchorQ) * QUARTER, pcPlan[i].pitch - anchorPitch }
+    end
+    local curve = SC("create", "PitchControlCurve")
+    if curve == nil then error("SV:create(\"PitchControlCurve\") 返回 nil(备份已保存:" .. rec.id .. ")") end
+    call(curve, "setPosition", anchorQ * QUARTER)
+    call(curve, "setPitch", anchorPitch)
+    call(curve, "setPoints", pts)
+    call(grp, "addPitchControl", curve)
+    result.pitchControl = { written = #pts, replacedExisting = removed, anchorQuarter = anchorQ, anchorPitch = anchorPitch }
+  end
+
+  -- ④ 写 pitchDelta 自动化:先写外沿基线闭合,再逐点写
+  if pdPlan ~= nil then
+    local bBefore = baseAt(beforeQ)
+    local bAfter = baseAt(afterQ)
+    if bBefore ~= nil then call(auto, "add", beforeQ * QUARTER, bBefore) end
+    if bAfter ~= nil then call(auto, "add", afterQ * QUARTER, bAfter) end
+    local written = 0
+    for i = 1, #pdPlan do
+      call(auto, "add", pdPlan[i].at * QUARTER, pdPlan[i].value)
+      written = written + 1
+    end
+    result.pitchDelta = { written = written, closedShape = true, guardBeforeQuarter = beforeQ, guardAfterQuarter = afterQ }
+  end
+
+  -- ⑤ 回读校验(写完读回来比,不一致就如实报)
+  local verified = true
+  local problems = {}
+  if pcPlan ~= nil then
+    local back = capturePitchControls(grp)
+    local rb = { controlCount = #back, expectedPoints = #pcPlan, maxPitchError = 0, maxTimeError = 0 }
+    if #back ~= 1 then
+      verified = false
+      problems[#problems + 1] = "读回 PitchControlCurve 条数为 " .. #back .. ",期望 1"
+    elseif #back[1].points ~= #pcPlan then
+      verified = false
+      problems[#problems + 1] = "读回点数 " .. #back[1].points .. " ≠ 写入 " .. #pcPlan
+    else
+      local anchorPos = back[1].position
+      local anchorPitch = back[1].pitch
+      for i = 1, #pcPlan do
+        local gotAt = (anchorPos + back[1].points[i][1]) / QUARTER
+        local gotPitch = anchorPitch + back[1].points[i][2]
+        local dq = math.abs(gotAt - pcPlan[i].at)
+        local dp = math.abs(gotPitch - pcPlan[i].pitch)
+        if dq > rb.maxTimeError then rb.maxTimeError = dq end
+        if dp > rb.maxPitchError then rb.maxPitchError = dp end
+        if dq > 1e-6 or dp > 1e-4 then
+          verified = false
+          if #problems < 5 then
+            problems[#problems + 1] = string.format("PitchControl 点 %d 读回 %.6f拍/%.4f ≠ 写入 %.6f拍/%.4f", i - 1, gotAt, gotPitch, pcPlan[i].at, pcPlan[i].pitch)
+          end
+        end
+      end
+    end
+    result.pitchControl.readBack = rb
+  end
+  if pdPlan ~= nil then
+    local rb = { pointsChecked = 0, maxErrorCents = 0, mismatchCount = 0 }
+    local function checkOne(q, want, label)
+      local got = num(call(auto, "get", q * QUARTER))
+      rb.pointsChecked = rb.pointsChecked + 1
+      local err = (got == nil) and math.huge or math.abs(got - want)
+      if err ~= err or err > rb.maxErrorCents then rb.maxErrorCents = err end
+      if got == nil or err > 0.05 then
+        rb.mismatchCount = rb.mismatchCount + 1
+        verified = false
+        if #problems < 5 then
+          problems[#problems + 1] = string.format("pitchDelta %s @%.6f拍 读回 %s ≠ 写入 %.4f", label, q, tostring(got), want)
+        end
+      end
+    end
+    for i = 1, #pdPlan do checkOne(pdPlan[i].at, pdPlan[i].value, "点") end
+    checkOne(beforeQ, baseAt(beforeQ), "前基线")
+    checkOne(afterQ, baseAt(afterQ), "后基线")
+    result.pitchDelta.readBack = rb
+  end
+
+  result.verified = verified
+  result.problems = problems
+  result.verdict = verified and "OK: 写入后逐点回读与计划一致"
+    or "⚠️ 回读与写入不一致 —— 见 problems;可用 restore_pitch_backup 传 backupId 回滚"
+  result.restoreHint = "恢复: restore_pitch_backup {id:\"" .. rec.id .. "\"};自动化曲线没有删点 API,恢复为写入位置的逐点基线值(新增点结构保留);需要完全撤销请用宿主 Ctrl+Z。"
+  return result
+end
+
+-- ---- list_pitch_backups ---------------------------------------------------
+function OPS.list_pitch_backups()
+  local store = pitchBackupLoad()
+  local items = {}
+  for i = 1, #store.items do
+    local it = store.items[i]
+    items[#items + 1] = {
+      id = it.id, ts = it.ts, groupName = it.groupName, groupUuid = it.groupUuid,
+      pitchControlCount = type(it.pitchControls) == "table" and #it.pitchControls or 0,
+      pitchDeltaBaselinePoints = type(it.pitchDeltaBaseline) == "table" and #it.pitchDeltaBaseline or 0,
+      wrotePitchControl = it.wrotePitchControl == true,
+      hadPitchDeltaWrite = it.hadPitchDeltaWrite == true,
+    }
+  end
+  return { seq = tonumber(store.seq) or 0, kept = #items, max = PITCH_BACKUP_MAX, items = items }
+end
+
+-- ---- restore_pitch_backup -------------------------------------------------
+-- args: { id? } 不给就恢复最近一份。按备份里的组 UUID 全局找组。
+function OPS.restore_pitch_backup(args)
+  args = args or {}
+  local store = pitchBackupLoad()
+  if #store.items == 0 then error("没有任何音高曲线备份可恢复") end
+  local item = nil
+  if args.id ~= nil then
+    local want = tostring(args.id)
+    for i = #store.items, 1, -1 do
+      if store.items[i].id == want then item = store.items[i] break end
+    end
+    if item == nil then error("没有这个音高备份:" .. want) end
+  else
+    item = store.items[#store.items]
+  end
+  local _ref, grp = findGroupByUuid(item.groupUuid)
+  if grp == nil then
+    error("备份指向的组已经不在了(UUID " .. tostring(item.groupUuid) .. ")⇒ 拒绝恢复(不猜)")
+  end
+  local saved = item.pitchControls
+  if type(saved) ~= "table" then saved = {} end
+  local baseline = item.pitchDeltaBaseline
+  if type(baseline) ~= "table" then baseline = {} end
+  if #saved > 0 and not (has(grp, "getNumPitchControls") and has(grp, "addPitchControl") and has(grp, "removePitchControl")) then
+    error("本宿主缺少 PitchControl API,无法恢复曲线")
+  end
+  local QUARTER = tonumber(SV and SV.QUARTER) or 705600000
+  local proj = project()
+  if proj == nil then error("no project") end
+  call(proj, "newUndoRecord")
+
+  local removed = 0
+  local restoredControls = 0
+  -- ⚠️ 真机教训: PitchControlCurve 和轻量 pitch "point"(无 getPoints)不是一回事。
+  --   只写 pitchDelta 的备份没有动过 PitchControl 层(wrotePitchControl=false)⇒
+  --   **绝不能** remove 再重建它们 —— 那会把 130 个 point 变成空 curve(实测踩过)。
+  --   只有备份确实来自一次 pitchControl 写入(wrotePitchControl=true)才恢复曲线层。
+  if item.wrotePitchControl == true then
+    if has(grp, "getNumPitchControls") and has(grp, "removePitchControl") then
+      local n = num(call(grp, "getNumPitchControls")) or 0
+      for i = n, 1, -1 do
+        call(grp, "removePitchControl", i)
+        removed = removed + 1
+      end
+    end
+    for i = 1, #saved do
+      local c = saved[i]
+      if c.kind ~= "point" then
+        local curve = SC("create", "PitchControlCurve")
+    if curve == nil then error("SV:create(\"PitchControlCurve\") 返回 nil") end
+    call(curve, "setPosition", tonumber(c.position) or 0)
+    call(curve, "setPitch", tonumber(c.pitch) or 60)
+    local pts = {}
+    if type(c.points) == "table" then
+      for k = 1, #c.points do
+        pts[k] = { tonumber(c.points[k][1]) or 0, tonumber(c.points[k][2]) or 0 }
+      end
+    end
+        call(curve, "setPoints", pts)
+        call(grp, "addPitchControl", curve)
+        restoredControls = restoredControls + 1
+      end
+    end
+  end
+  -- 回读控制曲线:只有确实恢复过曲线层才比对
+  local backControls = capturePitchControls(grp)
+  local controlsVerified = true
+  if item.wrotePitchControl == true then controlsVerified = (#backControls == #saved) end
+  if controlsVerified then
+    for i = 1, #saved do
+      local a, b = saved[i], backControls[i]
+      if math.abs((tonumber(a.position) or 0) - b.position) > 1e-6 or math.abs((tonumber(a.pitch) or 0) - b.pitch) > 1e-6 then
+        controlsVerified = false
+      end
+      local ap = type(a.points) == "table" and a.points or {}
+      if #ap ~= #b.points then controlsVerified = false end
+      if controlsVerified then
+        for k = 1, #ap do
+          if math.abs((tonumber(ap[k][1]) or 0) - b.points[k][1]) > 1e-6 or math.abs((tonumber(ap[k][2]) or 0) - b.points[k][2]) > 1e-6 then
+            controlsVerified = false break
+          end
+        end
+      end
+    end
+  end
+
+  local pdRestored, pdVerified, pdMismatch = 0, true, 0
+  if #baseline > 0 then
+    local auto = automationOf(grp, "pitchDelta")
+    if auto ~= nil then
+      for i = 1, #baseline do
+        local b = baseline[i]
+        local at = tonumber(b.at)
+        local v = tonumber(b.value)
+        if at ~= nil and v ~= nil then
+          call(auto, "add", at * QUARTER, v)
+          pdRestored = pdRestored + 1
+        end
+      end
+      for i = 1, #baseline do
+        local b = baseline[i]
+        local got = num(call(auto, "get", (tonumber(b.at) or 0) * QUARTER))
+        if got == nil or math.abs(got - (tonumber(b.value) or 0)) > 0.05 then
+          pdVerified = false
+          pdMismatch = pdMismatch + 1
+        end
+      end
+    else
+      pdVerified = false
+    end
+  end
+
+  return {
+    restored = true, id = item.id, groupName = call(grp, "getName"), groupUuid = call(grp, "getUUID"),
+    locatedBy = "uuid", removedControls = removed, restoredControls = restoredControls,
+    pitchDeltaPointsRestored = pdRestored,
+    readBack = { controlsVerified = controlsVerified, pitchDeltaVerified = pdVerified, pitchDeltaMismatch = pdMismatch },
+    verdict = (controlsVerified and pdVerified) and "OK: PitchControlCurve 已恢复;pitchDelta 写入位置的值已回到基线"
+      or "⚠️ 恢复后回读有不一致 —— 见 readBack",
+    automationNote = "自动化曲线没有删点 API:恢复是把备份里记录的位置写回原值(逐点一致),本插件新增的控制点结构无法删除;需要完全撤销请用宿主 Ctrl+Z。",
+  }
+end
+
 -- ---- selftest ------------------------------------------------------------
 -- 全链路自检:目录可写 · 原子替换(目标已存在时的 rename 覆盖)· 读回 · 删除 ·
 --             心跳 · 日志 · 计时链 · 宿主与工程可读 · 快照存储。
@@ -6130,6 +6699,11 @@ function getClientInfo()
   }
 end
 
+local function notifyUser(title, text)
+  -- Fire-and-forget only: async so a slow/absent message box never blocks the bridge.
+  pcall(function() SV:showMessageBoxAsync(tostring(title), tostring(text)) end)
+end
+
 local function fatal(reason, extra)
   local payload = {
     ok = false, reason = tostring(reason), bridge = BRIDGE_VERSION, lua = _VERSION,
@@ -6145,6 +6719,7 @@ local function fatal(reason, extra)
     if dir then writeAtomic(joinPath(dir, "svdsh-boot-sv.json"), jenc(payload)) end
   end)
   log("FATAL: " .. tostring(reason))
+  notifyUser("DSH Bridge 启动失败", tostring(reason))
 end
 
 function main()
@@ -6219,6 +6794,10 @@ function main()
   if PANEL.enabled then panelAppend("DSH 桥 " .. BRIDGE_VERSION .. " 已连接(" .. ST.hostVer .. ")") end
 
   writeHeartbeat()     -- 立刻写一次,别让对端等一个心跳周期
+  notifyUser("DSH Bridge 已启动",
+    "DSH Bridge " .. BRIDGE_VERSION .. " 已启动，心跳已写入。\n" ..
+    "宿主: " .. ST.hostName .. " " .. ST.hostVer .. " · " .. _VERSION .. "\n" ..
+    "通道: " .. dir .. "\n等待 DSH 请求。")
   scheduleLoop()
 end
 

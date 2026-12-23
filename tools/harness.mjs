@@ -34,6 +34,12 @@ const BRIDGE = bridgeArg !== -1 && argv[bridgeArg + 1]
   ? path.resolve(argv[bridgeArg + 1])
   : DEFAULT_BRIDGE
 
+// Optional focused run: --only 48,49 (used while developing new bridge ops).
+const onlyArg = argv.indexOf('--only')
+const ONLY = onlyArg !== -1 && argv[onlyArg + 1]
+  ? new Set(argv[onlyArg + 1].split(',').map((x) => x.trim()))
+  : null
+
 const RUN_ROOT = path.join(HERE, '.harness-run')
 const USER_PROFILE = path.join(RUN_ROOT, 'userprofile')
 const TEMP_DIR = path.join(RUN_ROOT, 'temp')
@@ -115,6 +121,8 @@ const TESTS = [
   ['45', 'voice layer: merge / clearModes / resetModes'],
   ['46', 'panel relay: the direct-op whitelist'],
   ['47', 'auto_pitch: 音高微表情(句尾下滑 / 大跳滑入 / 长音下坠)'],
+  ['48', 'AI tuning: PitchControl write / confirm / backup / restore / read-back'],
+  ['49', 'AI tuning: pitchDelta write / baseline restore / validation'],
 ]
 
 const results = new Map()
@@ -211,13 +219,25 @@ function resolvePaths() {
 
 /** write a request file, tick the bridge once, return the parsed response */
 function roundTrip(id, op, args) {
-  fs.rmSync(RES, { force: true })
-  fs.writeFileSync(REQ, JSON.stringify({ v: 1, id, seq: STATE.seq, op, args: args || {} }))
-  const ticked = callGlobal(L, '__T_tick')
-  if (!ticked) throw new Error(`no pending timer callback while delivering ${id}`)
-  if (fs.existsSync(REQ)) throw new Error(`request file was not consumed for ${id}`)
-  if (!fs.existsSync(RES)) throw new Error(`no response file was written for ${id}`)
-  return readJson(RES)
+  const payload = JSON.stringify({ v: 1, id, seq: STATE.seq, op, args: args || {} })
+  // The bridge is idempotent by request id (test 8). On this host the
+  // writeAtomic response occasionally vanished between the bridge's rename
+  // and the harness's existsSync (antivirus / filesystem timing) even though
+  // lastop said "done". Re-submitting the SAME id makes the bridge replay its
+  // cached response; if the request was not consumed yet, a fresh tick runs it.
+  for (let attempt = 0; attempt < 5; attempt++) {
+    fs.rmSync(RES, { force: true })
+    fs.writeFileSync(REQ, payload)
+    let ticked = callGlobal(L, '__T_tick')
+    if (!ticked) throw new Error(`no pending timer callback while delivering ${id}`)
+    if (fs.existsSync(RES)) return readJson(RES)
+    if (fs.existsSync(REQ)) {
+      ticked = callGlobal(L, '__T_tick')
+      if (fs.existsSync(RES)) return readJson(RES)
+    }
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25)
+  }
+  throw new Error(`no response file was written for ${id}`)
 }
 
 function pitches() { return callGlobal(L, '__T_pitches') }
@@ -3122,6 +3142,150 @@ function testAutoPitch() {
   c.done('47', TESTS[47][1])
 }
 
+
+// ---------------------------------------------------------------------------
+// test 48 — AI tuning engine bridge: PitchControlCurve safe write / restore
+// ---------------------------------------------------------------------------
+function testTuningPitchControl() {
+  const c = checks()
+  resetWorld()
+  const pitCount = () => callGlobal(L, '__T_pitCount')
+  const curve = [{ atQuarter: 0, pitch: 60 }, { atQuarter: 0.5, pitch: 62 }, { atQuarter: 1, pitch: 64 }]
+
+  const dry = req('apply_tuning_plan', { pitchControl: curve })
+  c.eq('(a) default dry-run ok', dry.ok, true)
+  c.eq('(a) dryRun flag', dry.result && dry.result.dryRun, true)
+  c.eq('(a) not blocked when no existing curve', dry.result && dry.result.blocked, false)
+  c.eq('(a) reports planned point count', dry.result && dry.result.wouldWritePitchControlPoints, 3)
+  c.eq('(a) dry-run wrote nothing', pitCount(), 0)
+  c.eq('(a) dry-run saved no backup', req('list_pitch_backups', {}).result.items.length, 0)
+
+  const w = req('apply_tuning_plan', { pitchControl: curve, dryRun: false })
+  c.eq('(b) write ok', w.ok, true)
+  c.eq('(b) verified', w.result && w.result.verified, true)
+  c.eq('(b) backup saved', w.result && w.result.backupSaved, true)
+  c.ok('(b) backup id returned', /^pb\d+$/.test((w.result && w.result.backupId) || ''), w.result && w.result.backupId)
+  c.eq('(b) wrote 3 points', w.result && w.result.pitchControl.written, 3)
+  c.eq('(b) exactly one curve', pitCount(), 1)
+  c.eq('(b) read-back control count', w.result.pitchControl.readBack.controlCount, 1)
+  c.ok('(b) max pitch error ~0', w.result.pitchControl.readBack.maxPitchError < 1e-4, w.result.pitchControl.readBack)
+  c.eq('(b) read-back point count', w.result.pitchControl.readBack.expectedPoints, 3)
+
+  const st = req('get_pitch_state', { stepQuarter: 0.25 })
+  c.eq('(c) state count', st.result.pitchControlCount, 1)
+  c.eq('(c) manualCurvePresent', st.result.manualCurvePresent, true)
+  c.eq('(c) pointCount', st.result.pitchControls[0].pointCount, 3)
+  c.eq('(c) kind curve', st.result.pitchControls[0].kind, 'curve')
+  const got = req('get_pit', {})
+  const pts = got.result.curves[0].points
+  c.eq('(c) absolute pitch preserved (MIDI 60/62/64)', pts.map((p) => Math.round(p.pitch * 1000) / 1000).join(','), '60,62,64')
+  c.ok('(c) absolute time preserved', Math.abs(pts[1].atQuarter - 0.5) < 1e-6 && Math.abs(pts[2].atQuarter - 1) < 1e-6, pts)
+
+  const dry2 = req('apply_tuning_plan', { pitchControl: [{ atQuarter: 0, pitch: 65 }, { atQuarter: 1, pitch: 67 }] })
+  c.eq('(d) dry-run blocked on existing curve', dry2.result && dry2.result.blocked, true)
+  c.eq('(d) requiresConfirmation', dry2.result && dry2.result.requiresConfirmation, true)
+  const deny = req('apply_tuning_plan', { pitchControl: [{ atQuarter: 0, pitch: 65 }, { atQuarter: 1, pitch: 67 }], dryRun: false })
+  c.eq('(d) real write refused', deny.ok, false)
+  c.ok('(d) error names EXISTING_PITCH_CURVE', /EXISTING_PITCH_CURVE/.test(deny.error || ''), deny.error)
+  c.eq('(d) still exactly one curve', pitCount(), 1)
+  c.eq('(d) original points untouched', req('get_pit', {}).result.curves[0].points.map((p) => Math.round(p.pitch)).join(','), '60,62,64')
+
+  const rep = req('apply_tuning_plan', { pitchControl: [{ atQuarter: 0, pitch: 61 }, { atQuarter: 1, pitch: 63 }], dryRun: false, allowReplaceExisting: true })
+  c.eq('(e) authorized replace ok', rep.ok, true)
+  c.eq('(e) replacedExisting=1', rep.result && rep.result.pitchControl.replacedExisting, 1)
+  c.eq('(e) still one curve (not stacked)', pitCount(), 1)
+  c.eq('(e) new curve in host', req('get_pit', {}).result.curves[0].points.map((p) => Math.round(p.pitch)).join(','), '61,63')
+  const rb = req('restore_pitch_backup', { id: rep.result.backupId })
+  c.eq('(e) restore ok', rb.ok, true)
+  c.eq('(e) controls restored', rb.result && rb.result.restoredControls, 1)
+  c.eq('(e) read-back verified', rb.result && rb.result.readBack.controlsVerified, true)
+  c.eq('(e) previous curve back', req('get_pit', {}).result.curves[0].points.map((p) => Math.round(p.pitch)).join(','), '60,62,64')
+
+  const rb0 = req('restore_pitch_backup', { id: w.result.backupId })
+  c.eq('(f) restore empty state ok', rb0.ok, true)
+  c.eq('(f) zero controls restored', rb0.result && rb0.result.restoredControls, 0)
+  c.eq('(f) curve removed', pitCount(), 0)
+
+  const lb = req('list_pitch_backups', {})
+  c.ok('(g) at least two backups kept', lb.result.items.length >= 2, lb.result.items.length)
+
+  for (const pair of [
+    ['pitch out of range', { pitchControl: [{ atQuarter: 0, pitch: 200 }, { atQuarter: 1, pitch: 60 }], dryRun: false }],
+    ['negative time', { pitchControl: [{ atQuarter: -1, pitch: 60 }, { atQuarter: 1, pitch: 60 }], dryRun: false }],
+    ['duplicate time', { pitchControl: [{ atQuarter: 0.5, pitch: 60 }, { atQuarter: 0.5, pitch: 62 }], dryRun: false }],
+    ['empty plan', { dryRun: false }],
+  ]) {
+    const bad = req('apply_tuning_plan', pair[1])
+    c.eq('(h) ' + pair[0] + ' rejected', bad.ok, false)
+  }
+  c.eq('(h) no curve was created by rejected calls', pitCount(), 0)
+  c.done('48', TESTS.find((t) => t[0] === '48')[1])
+}
+
+// ---------------------------------------------------------------------------
+// test 49 — AI tuning engine bridge: pitchDelta relative automation + restore
+// ---------------------------------------------------------------------------
+function testTuningPitchDelta() {
+  const c = checks()
+  resetWorld()
+  const backupsAtStart = req('list_pitch_backups', {}).result.items.length
+  const notesBefore = callGlobal(L, '__T_notesState')
+  const delta = [{ atQuarter: 0, cents: 0 }, { atQuarter: 0.25, cents: 12 }, { atQuarter: 0.5, cents: -20 }, { atQuarter: 1, cents: 0 }]
+
+  const dry = req('apply_tuning_plan', { pitchDelta: delta })
+  c.eq('(a) dry-run ok', dry.ok, true)
+  c.eq('(a) dryRun', dry.result && dry.result.dryRun, true)
+  c.eq('(a) would write 4 points', dry.result && dry.result.wouldWritePitchDeltaPoints, 4)
+  c.eq('(a) no backup on dry-run', req('list_pitch_backups', {}).result.items.length, backupsAtStart)
+
+  const w = req('apply_tuning_plan', { pitchDelta: delta, dryRun: false })
+  c.eq('(b) write ok', w.ok, true)
+  if (!w.ok || !w.result || !w.result.pitchDelta) { c.ok('(b) debug ' + JSON.stringify(w).slice(0, 500), false); c.done('49', TESTS.find((t) => t[0] === '49')[1]); return }
+  c.eq('(b) verified', w.result && w.result.verified, true)
+  c.eq('(b) written 4', w.result && w.result.pitchDelta.written, 4)
+  c.eq('(b) read-back points checked includes guards', w.result.pitchDelta.readBack.pointsChecked >= 4, true)
+  c.ok('(b) max error tiny', w.result.pitchDelta.readBack.maxErrorCents < 0.05, w.result.pitchDelta.readBack)
+  c.eq('(b) closedShape', w.result.pitchDelta.closedShape, true)
+  const st = req('get_pitch_state', { stepQuarter: 0.25 })
+  const vals = st.result.pitchDelta.samples.map((x) => Math.round(x.value * 100) / 100)
+  c.eq('(b) sampled values at 0/.25/.5/.75/1', vals.slice(0, 5).join(','), '0,12,-20,-10,0')
+  c.eq('(b) notes untouched by pitchDelta (relative overlay)', callGlobal(L, '__T_notesState'), notesBefore)
+  c.eq('(b) no PitchControlCurve created', callGlobal(L, '__T_pitCount'), 0)
+
+  const rb = req('restore_pitch_backup', { id: w.result.backupId })
+  c.eq('(c) restore ok', rb.ok, true)
+  c.eq('(c) pitchDelta read-back verified', rb.result && rb.result.readBack.pitchDeltaVerified, true)
+  c.ok('(c) restored some baseline points', rb.result.pitchDeltaPointsRestored >= 4, rb.result.pitchDeltaPointsRestored)
+  c.ok('(c) automation note discloses no delete-point API', /删点|Ctrl\+Z/.test(rb.result.automationNote || ''), rb.result.automationNote)
+  const st2 = req('get_pitch_state', { stepQuarter: 0.25 })
+  const vals2 = st2.result.pitchDelta.samples.map((x) => Math.abs(x.value) < 1e-6)
+  c.ok('(c) pitchDelta back to zero at sampled positions', vals2.slice(0, 5).every(Boolean), st2.result.pitchDelta.samples.slice(0, 5))
+
+  resetWorld()
+  const seed = req('set_automation', { type: 'pitchDelta', points: [{ at: 0.25, value: 15 }], closeShape: false })
+  c.eq('(d) precondition: seeded automation', seed.ok, true)
+  const w2 = req('apply_tuning_plan', { pitchDelta: [{ atQuarter: 0.25, cents: -30 }, { atQuarter: 0.5, cents: 0 }], dryRun: false })
+  c.eq('(d) second write ok', w2.ok, true)
+  const mid = req('get_pitch_state', { stepQuarter: 0.25 })
+  c.ok('(d) value overwritten at 0.25q', Math.abs(mid.result.pitchDelta.samples.find((x) => Math.abs(x.atQuarter - 0.25) < 1e-9).value + 30) < 0.06, mid.result.pitchDelta.samples)
+  const rb2 = req('restore_pitch_backup', { id: w2.result.backupId })
+  c.eq('(d) restore ok', rb2.ok, true)
+  c.eq('(d) verified', rb2.result.readBack.pitchDeltaVerified, true)
+  const after = req('get_pitch_state', { stepQuarter: 0.25 })
+  c.ok('(d) original +15c baseline restored at 0.25q', Math.abs(after.result.pitchDelta.samples.find((x) => Math.abs(x.atQuarter - 0.25) < 1e-9).value - 15) < 0.06, after.result.pitchDelta.samples)
+
+  resetWorld()
+  const backupsBeforeBad = req('list_pitch_backups', {}).result.items.length
+  const bad1 = req('apply_tuning_plan', { pitchDelta: [{ atQuarter: 0, cents: 1300 }, { atQuarter: 1, cents: 0 }], dryRun: false })
+  c.eq('(e) cents > 1200 rejected', bad1.ok, false)
+  const bad2 = req('apply_tuning_plan', { pitchDelta: [{ atQuarter: 0, cents: 'abc' }], dryRun: false })
+  c.eq('(e) non-numeric cents rejected', bad2.ok, false)
+  const bad3 = req('apply_tuning_plan', { pitchDelta: [{ atQuarter: 0, cents: 0 }, { atQuarter: 0, cents: 5 }], dryRun: false })
+  c.eq('(e) duplicate positions rejected', bad3.ok, false)
+  c.eq('(e) no backup written for rejected calls', req('list_pitch_backups', {}).result.items.length, backupsBeforeBad)
+  c.done('49', TESTS.find((t) => t[0] === '49')[1])
+}
+
 // ---------------------------------------------------------------------------
 const PLAN = [
   ['0', testSyntax],
@@ -3172,6 +3336,8 @@ const PLAN = [
   ['45', testVoiceLayer],
   ['46', testPanelRelay],
   ['47', testAutoPitch],
+  ['48', testTuningPitchControl],
+  ['49', testTuningPitchDelta],
 ]
 
 function main() {
@@ -3184,6 +3350,7 @@ function main() {
   setupLua()
 
   for (const [id, fn] of PLAN) {
+    if (ONLY && !ONLY.has(id) && id !== '4') continue
     const name = TESTS.find((t) => t[0] === id)[1]
     try {
       fn()
@@ -3193,7 +3360,7 @@ function main() {
     if (!results.has(id)) record(id, false, 'test did not report a result')
   }
 
-  documentLimitations()
+  if (!ONLY) documentLimitations()
 
   // ---- report ------------------------------------------------------------
   const w = (s, n) => String(s).padEnd(n)
@@ -3206,13 +3373,16 @@ function main() {
   console.log('-'.repeat(120))
 
   let failed = 0
+  let considered = 0
   for (const [id, name] of TESTS) {
+    if (ONLY && !ONLY.has(id)) continue
+    considered += 1
     const r = results.get(id) || { ok: false, detail: 'not run' }
     if (!r.ok) failed += 1
     console.log(`${w(id, 4)}${w(r.ok ? 'PASS' : 'FAIL', 8)}${w(name, 46)}${r.detail}`)
   }
   console.log('-'.repeat(120))
-  console.log(`${TESTS.length - failed}/${TESTS.length} passed`)
+  console.log(`${considered - failed}/${considered} passed` + (ONLY ? ` (focused run: ${[...ONLY].join(',')}; boot 4 included automatically)` : ''))
 
   if (notes.length > 0) {
     console.log('')

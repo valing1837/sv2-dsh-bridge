@@ -1,0 +1,293 @@
+{
+  "date": "2026-12-24",
+  "host": {
+    "app": "Synthesizer V Studio 2 Pro 2.3.1",
+    "lua": "Lua 5.4",
+    "bridge": "1.0.0",
+    "os": "Windows"
+  },
+  "project": {
+    "copyPath": "C:\\工程\\SV2代工程\\courage (勇气) - 戸松遥\\text - 副本.svp",
+    "originalSha256Prefix": "41D53E333CAF473D",
+    "afterValidationCopyRestoredToOriginal": true,
+    "note": "用户原稿 text.svp 全程未改；副本在验证后按原字节恢复"
+  },
+  "projectStats": {
+    "tempoBpm": 196,
+    "tracks": 6,
+    "groups": 18,
+    "currentGroup": "人声",
+    "notes": 30,
+    "pitchMin": 62,
+    "pitchMax": 67,
+    "existingPitchControlCount": 130,
+    "existingPitchControlsKind": "point (no getPoints) ⇒ 不是 PitchControlCurve，未覆盖"
+  },
+  "referenceAnalysis": {
+    "wav": "人声.wav",
+    "sr": 44100,
+    "channels": 1,
+    "bits": 32,
+    "format": "float32",
+    "durationSec": 253.12,
+    "analyzedSliceSec": [
+      8,
+      24
+    ],
+    "offsetSec": 0.004,
+    "tempoScale": 1,
+    "classifications": {
+      "in_tune": 24,
+      "detune": 5,
+      "unvoiced_uncertain": 1
+    },
+    "before": {
+      "medianAbsCents": 9.983,
+      "meanAbsCents": 21.041,
+      "maxAbsCents": 104.666,
+      "inTuneRate": 0.8276
+    },
+    "afterPlanned": {
+      "medianAbsCents": 8.389,
+      "meanAbsCents": 13.162,
+      "maxAbsCents": 52.684,
+      "inTuneRate": 0.8667
+    },
+    "plannedPass": false,
+    "checks": {
+      "accuracyImprovedOrKept": true,
+      "noLargeJumps": false,
+      "vibratoPreserved": false,
+      "glidePreserved": true,
+      "jitterControlled": true
+    },
+    "note": "真实人声暴露内建YIN高音段短时跟踪离群和时域伸缩改变颤音速率；全量计划未写入"
+  },
+  "pilot": {
+    "noteIndex": 5,
+    "onsetQuarter": 42.56466667,
+    "durationQuarter": 1.012666667,
+    "targetMidi": 67,
+    "originalDeviationCents": -88.7414,
+    "originalConfidence": 0.9911,
+    "correctionCents": 63.894,
+    "pitchDeltaPoints": 37,
+    "dryRunRequestId": "lead-020",
+    "writeRequestId": "lead-021",
+    "backupId": "pb1",
+    "backupSaved": true,
+    "verified": true,
+    "readBackPointsChecked": 39,
+    "readBackMaxErrorCents": 0.00000171,
+    "readBackMismatch": 0
+  },
+  "render": {
+    "beforeFile": "render-before/before_track_未命名音轨.wav",
+    "afterFile": "render-before/after_track_未命名音轨.wav",
+    "format": "48000Hz mono 24bit PCM",
+    "bytes": 36507752,
+    "note5": {
+      "beforeDeviationCents": 2.9384,
+      "afterDeviationCents": 66.7924,
+      "measuredChangeCents": 63.854,
+      "commandedChangeCents": 63.894,
+      "responseRatio": 0.99937,
+      "errorCents": -0.04
+    },
+    "otherNotesMaxAbsChangeCentsUnder20": true,
+    "interpretation": "这是桥→SV2→渲染→重提F0的闭环响应验证（命令+63.894c测到+63.854c，99.94%）；不是“音准改善”的听感证明 —— SV2 基线本身已在 MIDI 目标附近，试验值把 note5 推高了，验证后副本已恢复原样。"
+  },
+  "restore": {
+    "requestId": "lead-024",
+    "backupId": "pb1",
+    "pitchDeltaVerified": true,
+    "pitchDeltaMismatch": 0,
+    "valuesBackToZero": true,
+    "bugFound": "旧桥 restore_pitch_backup 在 pitchDelta-only 备份上也 remove/重建 pitchControl：把130个 point 变成空 curve（真实宿主实测）",
+    "recovery": "未保存该内存状态，直接关闭SV2丢弃；磁盘副本覆盖回原始字节 hash 41D53E333CAF473D",
+    "fix": "restore_pitch_backup 仅在 item.wrotePitchControl==true 时恢复曲线层；capturePitchControls 记录 kind；源码/已部署脚本更新到 hash 2A9632EED3A830B7（未再次运行该修复版）"
+  },
+  "fixedRestoreRetest": {
+    "afterRestart": true,
+    "heartbeatSession": 1798052847,
+    "contextRequestId": "lead-030",
+    "stateRequestId": "lead-031",
+    "beforeRetest": {
+      "pitchControlCount": 130,
+      "kinds": [
+        "point"
+      ],
+      "pitchDeltaNonzero": 0,
+      "diskSha256Prefix": "41D53E333CAF473D"
+    },
+    "restoreRequestId": "lead-033",
+    "restoreResponse": {
+      "restored": true,
+      "removedControls": 0,
+      "restoredControls": 0,
+      "readBack": {
+        "pitchDeltaVerified": true,
+        "pitchDeltaMismatch": 0,
+        "controlsVerified": true
+      },
+      "pitchDeltaPointsRestored": 39
+    },
+    "afterStateRequestId": "lead-034",
+    "afterRetest": {
+      "pitchControlCount": 130,
+      "kinds": [
+        "point"
+      ],
+      "pitchDeltaNonzero": 0,
+      "diskSha256Prefix": "41D53E333CAF473D"
+    },
+    "result": "PASS: fixed restore leaves all 130 point controls intact",
+    "note": "restore marked the open document modified (*) in memory; disk file hash remains original and was not saved."
+  },
+  "optimizationRetest": {
+    "date": "2026-12-24",
+    "summary": "改参考分析后 plannedPass=true（5个风格全 PASS）",
+    "whatChanged": [
+      "features.robust_outlier_filter: window21 iterative reversible excursion filter",
+      "analysis: record vibrato startSec/endSec and use cleaned contour",
+      "decision: anomaly_spikes note → f0_unreliable solo_fallback（11 notes gated）",
+      "curves.reference_contour: bidirectional slew limiter max_step_cents_per_10ms=75",
+      "evaluation.reference: after accuracy before/correction only trusted basis=reference; vibrato compared on mapped same span/time-stretch-aware rate, candidate windows"
+    ],
+    "natural_pop": {
+      "referenceNotes": 18,
+      "soloFallbackNotes": 12,
+      "classifications": {
+        "in_tune": 15,
+        "detune": 3,
+        "unvoiced_uncertain": 1,
+        "f0_unreliable": 11
+      },
+      "correctedNotes": 3,
+      "before": {
+        "measuredNotes": 18,
+        "medianAbsErrorCents": 9.365,
+        "meanAbsErrorCents": 19.468,
+        "maxAbsErrorCents": 88.741,
+        "withinTolerance": 15,
+        "inTuneRate": 0.8333
+      },
+      "afterPlanned": {
+        "measuredNotes": 30,
+        "medianAbsErrorCents": 3.643,
+        "meanAbsErrorCents": 6.014,
+        "maxAbsErrorCents": 25.591,
+        "withinTolerance": 30,
+        "inTuneRate": 1
+      },
+      "checks": {
+        "accuracyImprovedOrKept": true,
+        "noLargeJumps": true,
+        "vibratoPreserved": true,
+        "glidePreserved": true,
+        "jitterControlled": true
+      },
+      "plannedPass": true,
+      "continuity": {
+        "maxStepCentsPer10ms": 75,
+        "p99": 75,
+        "jumpsOver50Cents": 28,
+        "roughnessCents": 6.283
+      },
+      "correction": {
+        "detunedNotes": 3,
+        "improved": 3,
+        "harmed": 1
+      },
+      "scores": {
+        "vibratoScore": 1,
+        "glideScore": 1
+      }
+    },
+    "allStyles": {
+      "natural_pop": {
+        "pass": true,
+        "median": 3.643,
+        "mean": 6.014,
+        "max": 25.591,
+        "inTuneRate": 1
+      },
+      "jpop": {
+        "pass": true,
+        "median": 3.105,
+        "mean": 5.588,
+        "max": 19.886,
+        "inTuneRate": 1
+      },
+      "anime": {
+        "pass": true,
+        "median": 3.788,
+        "mean": 5.984,
+        "max": 20.267,
+        "inTuneRate": 1
+      },
+      "ballad": {
+        "pass": true,
+        "median": 4.508,
+        "mean": 6.859,
+        "max": 34.465,
+        "inTuneRate": 0.9667
+      },
+      "electropop": {
+        "pass": true,
+        "median": 2.702,
+        "mean": 5.37,
+        "max": 24.529,
+        "inTuneRate": 0.9333
+      }
+    },
+    "syntheticTests": "42/42 pass after changes",
+    "realRenderVerified": true,
+    "note": "真实人声参考优化后已写入真实SV2并重渲染验证：见 tunedPreview。"
+  },
+  "tunedPreview": {
+    "date": "2026-12-24",
+    "projectCopy": "C:\\工程\\SV2代工程\\courage (勇气) - 戸松遥\\text - 副本.svp",
+    "originalHashPrefix": "41D53E333CAF473D",
+    "tunedCopyHashPrefix": "20D1C09D511A158F",
+    "tunedCopyBytes": 533622,
+    "originalBackupInWorkspace": ".tmp/pre-tuned-original-backup.svp",
+    "style": "natural_pop",
+    "plan": {
+      "pitchControlPoints": 856,
+      "plannedPass": true,
+      "replacedExistingPoints": 130,
+      "existingKindBefore": "point",
+      "existingKindAfter": "curve",
+      "pointCountAfter": 856,
+      "backupId": "pb2",
+      "backupSaved": true,
+      "verified": true,
+      "readBack": {
+        "controlCount": 1,
+        "maxTimeError": 2.55e-9,
+        "maxPitchError": 4.49e-7
+      }
+    },
+    "writeRequestId": "lead-042",
+    "save": "SV2 File→保存；窗口标题去掉 *；副本hash 41D…→20D…；原稿text.svp hash仍41D…",
+    "previewFiles": {
+      "mixdown": ".tmp/preview-tuned/AI调音_自然流行_预览_MixDown.wav",
+      "vocalTrack": ".tmp/preview-tuned/AI调音_自然流行_预览_人声轨_未命名音轨.wav",
+      "bothBytes": 36507752
+    },
+    "renderVerified": {
+      "verificationMode": "real_render",
+      "renderVerified": true,
+      "measuredFrames": 774,
+      "medianAbsErrorCents": 2.848,
+      "p90AbsErrorCents": 17.962,
+      "maxAbsErrorCents": 142.355,
+      "withinTolerancePct": 88.11,
+      "toleranceCents": 15,
+      "baselineBeforeTunedMedianAbsErrorCents": 38.075,
+      "baselineWithinTolerancePct": 26.23,
+      "note": "compare_render 对 plan.pitch_control absolute；人声轨仅第一条未命名音轨渲染48k mono24bit，仍有其他组在同轨，故不是完美听感证明。"
+    }
+  }
+}

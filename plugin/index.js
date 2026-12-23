@@ -51,7 +51,7 @@ const DOCS_DIR = (() => {
 })()
 
 /** 随包发出的文档 —— `tools/check-file.mjs` 守着"清单里每个文件都真的在包里"。 */
-export const BUNDLED_DOCS = ['全参流程.md', '音频转音符.md', '音高对照.md']
+export const BUNDLED_DOCS = ['全参流程.md', '音频转音符.md', '音高对照.md', 'AI调音引擎.md']
 
 /**
  * 把文档名解析成**真的存在**的绝对路径;不在就返回 null。
@@ -874,6 +874,76 @@ export function buildTools(deps) {
     },
   }
 
+  const pitchStateTool = {
+    name: 'sv_pitch_state',
+    description:
+      'Inspect the pitch layer of a Synthesizer V Studio group without changing anything: how many PitchControlCurve (absolute hand-drawn / transcribed pitch lines) exist, their anchor positions and point counts, and a sampled view of the pitchDelta automation (relative cents). Call this before any AI tuning write; an existing PitchControlCurve must never be overwritten without explicit user authorization.',
+    parameters: objectSchema({
+      trackIndex: { type: 'number', description: 'Optional 0-based track index. Omit to use the current group.' },
+      groupIndex: { type: 'number', description: 'Optional 0-based group index within the track.' },
+      stepQuarter: { type: 'number', description: 'Sampling step for pitchDelta in quarter notes. Defaults to 0.25.' },
+      endQuarter: { type: 'number', description: 'Optional end of the pitchDelta sampling span.' },
+    }),
+    output: JSON_OUTPUT,
+    async execute(args, exec) {
+      autoBind(exec)
+      return callOp('get_pitch_state', args ?? {}, exec)
+    },
+  }
+
+  const tuneApplyTool = {
+    name: 'sv_tune_apply',
+    description:
+      'Apply a plan produced by the AI Vocal Tuning Engine (tools/vocal_tune.py) to the SV2 project. Two distinct mechanisms: pitchDelta is RELATIVE cents automation laid over the existing performance (non-destructive to notes); pitchControl is an ABSOLUTE MIDI pitch contour written as one PitchControlCurve and REPLACES existing pitch controls. DEFAULT IS DRY-RUN. A real write requires dryRun:false. If the group already has any PitchControlCurve, pitchControl writes are refused unless the user explicitly authorized replacement and you pass allowReplaceExisting:true. Before writing, the bridge saves a backup of the original curves and pitchDelta baseline; after writing it reads every point back and returns verified:true/false. A successful write is NOT proof of audible improvement: render in SV2, export WAV, then run vocal_tune.py verify-render.',
+    parameters: objectSchema({
+      pitchDelta: {
+        type: 'array', items: { type: 'object' },
+        description: 'Relative cents automation points [{atQuarter, cents}], cents in -1200..1200. Reference-mode plans use this as the conservative correction envelope; solo plans use it for expressive offsets from MIDI.',
+      },
+      pitchControl: {
+        type: 'array', items: { type: 'object' },
+        description: 'Absolute MIDI contour points [{atQuarter, pitch}] (pitch 0..127) written as one PitchControlCurve. Replaces existing pitch controls only with allowReplaceExisting:true.',
+      },
+      dryRun: { type: 'boolean', description: 'Defaults to true. Pass false only after the user has reviewed the plan and authorized writing.' },
+      allowReplaceExisting: { type: 'boolean', description: 'Must be true to replace an existing PitchControlCurve; never set this without explicit user authorization.' },
+      guardQuarter: { type: 'number', description: 'Outer guard width (quarter notes) for pitchDelta baseline closure. Default 0.0625.' },
+      trackIndex: { type: 'number', description: 'Optional 0-based track index. Omit for the current group.' },
+      groupIndex: { type: 'number', description: 'Optional 0-based group index.' },
+    }),
+    output: JSON_OUTPUT,
+    async execute(args, exec) {
+      autoBind(exec)
+      return callOp('apply_tuning_plan', args ?? {}, exec)
+    },
+  }
+
+  const pitchRestoreTool = {
+    name: 'sv_pitch_restore',
+    description:
+      'Restore pitch curves from a bridge pitch backup (created automatically by sv_tune_apply before every real write). Restores PitchControlCurve objects exactly and writes pitchDelta values at every recorded position back to their pre-write baseline. The SV2 Automation API has no delete-point call, so automation control-point structure added by a write remains (values are restored); use Ctrl+Z in SV2 for a structurally exact undo. Omit id to restore the most recent backup.',
+    parameters: objectSchema({
+      id: { type: 'string', description: 'Backup id such as "pb3" from sv_tune_apply or sv_pitch_backups. Omit for the latest.' },
+    }),
+    output: JSON_OUTPUT,
+    async execute(args, exec) {
+      autoBind(exec)
+      const payload = {}
+      if (typeof args?.id === 'string' && args.id.trim().length > 0) payload.id = args.id.trim()
+      return callOp('restore_pitch_backup', payload, exec)
+    },
+  }
+
+  const pitchBackupsTool = {
+    name: 'sv_pitch_backups',
+    description: 'List the pitch-curve backups saved by sv_tune_apply (most recent 8 kept): id, group, how many PitchControlCurve objects and pitchDelta baseline points each holds.',
+    parameters: objectSchema({}),
+    output: JSON_OUTPUT,
+    async execute(_args, exec) {
+      autoBind(exec)
+      return callOp('list_pitch_backups', {}, exec)
+    },
+  }
+
   return [
     statusTool,
     contextTool,
@@ -885,6 +955,10 @@ export function buildTools(deps) {
     sayTool,
     undoTool,
     doctorTool,
+    pitchStateTool,
+    tuneApplyTool,
+    pitchRestoreTool,
+    pitchBackupsTool,
     callTool,
   ]
 }
@@ -1151,10 +1225,19 @@ export function apply(ctx, config) {
           //    ⇒ 回复必须**短到面板里一眼看完**(面板文本上限也收到了 500 字)。
           '**回复要短**:目标 ≤200 字,先给结论与结果,细节等用户追问。',
           '**不要贴表格、不要长清单、不要复述工具返回** —— 用户不想为了读完你的话去切窗口。',
-          // ⚠️ 用户 2026-10-07 试过音高微表情(auto_pitch),原话"非常怪";
-          //    2026-10-11 又照原唱逐音画了一版,"音高太怪" ⇒ 默认不要碰音高曲线。
-          '**音高曲线默认不碰**:`pitchDelta` / `write_pit` / 手画音高线一律别动 ——',
-          '用户两次实测都是"非常怪"。要表达情感就用气声 / 张力 / 颤音 / 响度 / 唱法。',
+          // ⚠️ 用户 2026-10-07 试过规则式音高微表情(auto_pitch),原话"非常怪";
+          //    2026-10-11 又照原唱逐音画了一版(稀疏点+三次插值),"音高太怪"。
+          //    1.0.0 起默认仍不凭感觉动音高,但升级为可审计的 AI 调音引擎流程。
+          '**音高曲线分两套机制,不能混为一谈**: `pitchDelta` 是自动化参数(相对音分,叠加在原演唱上);',
+          '`PitchControlCurve`(`get_pit`/`write_pit`/`apply_tuning_plan` 的 pitchControl)是手画音高线,替代音符音高。',
+          '**默认仍不凭感觉动音高**;用户说"唱得不对劲/帮我调音高"时走 **AI Vocal Tuning Engine**(随包文档 AI调音引擎.md):',
+          '① 先 `sv_pitch_state` 看有没有已有 PitchControlCurve —— 有就绝不覆盖,除非用户明确授权;',
+          '② 用 `tools/vocal_tune.py`(工作区仓库里)做 F0 分析/对齐/决策,生成 tuning-plan.json;AI 只做高层决策与策略 JSON,不得编造音高数据;',
+          '③ 先 `sv_tune_apply` 默认 dry-run 给用户看计划;用户同意后 `dryRun:false` 写入;`verified:true` 只代表回读一致,不代表听感变好;',
+          '④ 让用户在 SV2 渲染导出 WAV,再 `vocal_tune.py verify-render` 重新分析;没有真实渲染音频就如实说"尚未做渲染验证";',
+          '⑤ 失败/不对时 `sv_pitch_restore`(备份 id 来自写入返回)或让用户在 SV2 Ctrl+Z。',
+          '`auto_pitch` 只保留为基础规则模块,不是主调音引擎;旧 `write_pit` 默认清空已有曲线,不要直接用它写 AI 计划。',
+          '要表达情感仍优先用气声 / 张力 / 颤音 / 响度 / 唱法;音高修正要克制,保留自然滑音与颤音。',
           '用户说"某些地方唱得不对劲"时,**先把主观感觉变成数字**:',
           pitchDoc
             ? `用 ${pitchDoc} 里的两步(从人声干声提基频 → 逐音对照),拿到"哪几个音差多少音分"再决定。`
@@ -1188,7 +1271,7 @@ export function apply(ctx, config) {
           '',
           '## SV2 调参标准流程("全参")',
           fullDoc
-            ? `完整版见 ${fullDoc} —— **动手前先读它**。同目录还有 音频转音符.md、音高对照.md。要点:`
+            ? `完整版见 ${fullDoc} —— **动手前先读它**。同目录还有 音频转音符.md、音高对照.md、AI调音引擎.md。要点:`
             : '完整版流程文档**没有随包发出**(插件目录里没有 docs/)—— 按下面要点做。要点:',
           '① group_ops {action:"list"} 看**全部**轨与组 —— 不能只看当前组(踩过:漏了 76% 的音符)',
           '②③ quantize {dryRun:true} 顺带做布局体检;delta 全 0 ⇒ 本来就量化好,别动',
@@ -1207,8 +1290,9 @@ export function apply(ctx, config) {
           '· **索引基数**:sv_context 是 1 起,group_ops list 是 0 起 —— 差一位就改错轨',
           '· **宿主回调里不做 IO** —— io.popen 跑 dir 把 SV2 冻住过;已永久封锁',
           '· **不猜声库名/唱法名** —— API 读不到就问用户(panel_ask)',
-          '· **自动化曲线不进快照**:`sv_undo` 救不了它,而 `Automation` 没有删点的 API',
-          '  ⇒ 写曲线前先想清楚("别写"比"写了再撤"重要);`get_computed` 也不反映曲线效果',
+          '· **自动化曲线不进音符快照**:`sv_undo` 救不了它,而 `Automation` 没有删点的 API;',
+          '  改走 `sv_tune_apply` —— 它会先把 pitchDelta 基线写入备份,可用 `sv_pitch_restore` 恢复逐点值(点结构仍在);',
+          '  `get_computed` 也不反映曲线效果,验证只能靠渲染后重新提取 F0',
         ].join('\n'),
       }),
     )
