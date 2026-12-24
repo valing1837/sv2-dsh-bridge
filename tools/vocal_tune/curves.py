@@ -87,7 +87,7 @@ def _solo_offset(t, t0, t1, dec):
     return out
 
 
-def solo_contour(notes, bpm, decisions, hop_sec=0.01):
+def solo_contour(notes, bpm, decisions, hop_sec=0.01, max_step_cents_per_10ms=None):
     """Return (times, desired_cents, solo_delta_cents) on a uniform project-time grid."""
     if not notes:
         return np.zeros(0), np.zeros(0), np.zeros(0)
@@ -119,6 +119,18 @@ def solo_contour(notes, bpm, decisions, hop_sec=0.01):
         desired[missing] = np.interp(missing, idx, desired[idx])
     if gaussian_filter1d is not None and n > 3:
         desired = gaussian_filter1d(desired, sigma=0.45, mode="nearest")
+    # Final slew limit for the solo contour (same backward-only limiter as reference_contour).
+    # A large leap's portamento can be far steeper than the style allows (e.g. a 12-semitone
+    # leap gliding 860c in ~30 ms = ~300c/10ms), which is a click-like step. Cap sample-to-
+    # sample steps; the next note's onset value stays intact, the approach is spread backwards.
+    if max_step_cents_per_10ms:
+        desired = _limit_step(desired, float(max_step_cents_per_10ms) * max(1e-9, float(hop_sec)) / 0.01)
+        base = np.full(n, np.nan)
+        for note in notes:
+            a_, b_ = note.t0(bpm), note.t1(bpm)
+            m = (times >= a_ - 1e-9) & (times <= b_ + 1e-9)
+            base[m] = 100.0 * note.pitch
+        delta = np.where(np.isfinite(base), desired - base, 0.0)
     return times, desired, delta
 
 

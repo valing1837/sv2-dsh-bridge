@@ -16,6 +16,12 @@
 
 ## [1.0.0] — AI Vocal Tuning Engine
 
+### 2026-12-24 《太委屈》真机调音 + solo 引擎修复
+- `curves.solo_contour` 加单向后回填的 slew-limit（`max_step_cents_per_10ms`），`engine.tune_solo` 传入风格上限：大跳 portamento 不再出现 ~300c/10ms 的台阶。
+- `evaluation._roughness_inside_notes`：roughness 按连续发声段分别算 jitter 再加权合并，修复布尔掩码把休止符两侧拼接导致的假毛刺（真实 480 音歌 16.8c → 3.3c）。
+- 真机：ANRI Arcane RDX《太委屈》solo ballad 计划 21,597 点 verified，声线/唱法/auto_expression/效果器混音，verify-render median 2.931c、±15c 内 82.36%。详见 docs/太委屈-真实调音记录-2026-12-24.md。
+
+
 ### 2026-12-24 调音经验（docs/调音经验.md）
 - 真机两首歌的调音复盘：先查歌的来历定风格 → reference 计划 → 声线/唱法/包络/效果器大胆叠 → 每版导出人声轨+全混给人耳听，用 RMS/削波/verify_render 当安全网。
 - 用户口径：不要被“合理范围”框住，听感为准。含参数速查、踩坑、逐版 hash/数字。

@@ -68,6 +68,34 @@ def _sample_curve(times, values, a, b):
     return t[m], v[m]
 
 
+def _roughness_inside_notes(times, cents, in_notes):
+    """RMS high-frequency residual inside sounding spans, computed per contiguous run.
+
+    jitter_rms() low-passes its input. Feeding it the boolean-masked samples of a
+    song with rests would splice the end of one phrase onto the start of the next,
+    turning the rest-gap pitch jump into a huge fake "roughness" (measured ~17c on
+    a real 480-note song whose actual in-note roughness was ~3c). Smooth each
+    contiguous sounding run separately and combine the variances weighted by length.
+    """
+    m = np.asarray(in_notes, dtype=bool)
+    t = np.asarray(times, dtype=float)
+    c = np.asarray(cents, dtype=float)
+    if len(t) != len(m) or m.sum() <= 4:
+        return 0.0
+    edges = np.flatnonzero(np.diff(np.concatenate(([0], m.astype(np.int8), [0]))) != 0)
+    num = 0.0
+    den = 0
+    for k in range(0, len(edges), 2):
+        a, b = int(edges[k]), int(edges[k + 1])
+        n = b - a
+        if n < 4:
+            continue
+        r = jitter_rms(t[a:b], c[a:b])
+        num += n * r * r
+        den += n
+    return float(np.sqrt(num / den)) if den else 0.0
+
+
 def evaluate_plan(notes, bpm, style, mode, decisions, times, desired_cents, delta_cents,
                   ref_mask=None, tolerance_cents=None):
     """Evaluate the *planned* contour (not a render) before/after."""
@@ -79,7 +107,7 @@ def evaluate_plan(notes, bpm, style, mode, decisions, times, desired_cents, delt
     in_notes = np.zeros(len(times), dtype=bool)
     for n in notes:
         in_notes |= (times >= n.t0(bpm)) & (times <= n.t1(bpm))
-    rough = jitter_rms(times[in_notes], desired_cents[in_notes]) if np.sum(in_notes) > 4 else 0.0
+    rough = _roughness_inside_notes(times, desired_cents, in_notes)
     cont["roughnessCents"] = round(float(rough), 3)
     if mode == "reference":
         before_rows = []

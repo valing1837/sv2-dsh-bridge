@@ -38,7 +38,8 @@ def tune_solo(notes, bpm, style_id=None, policy=None, hop_sec=0.01) -> TunePlan:
         dec = plan_solo_note(note, notes, idx, bpm, style, expression_scale=es)
         dec.update({"onsetQuarter": note.onset, "durationQuarter": note.duration, "pitch": note.pitch})
         decisions.append(dec)
-    times, desired, delta = solo_contour(notes, bpm, decisions, hop_sec=hop_sec)
+    times, desired, delta = solo_contour(notes, bpm, decisions, hop_sec=hop_sec,
+                                        max_step_cents_per_10ms=float(style.get("max_glide_cents_per_10ms", 90.0)))
     pitch_control = build_pitch_control(times, desired, bpm)
     pitch_delta = build_pitch_delta(times, delta, bpm)
     ev = evaluate_plan(notes, bpm, style, "solo", decisions, times, desired, delta)
