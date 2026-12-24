@@ -16,6 +16,13 @@
 
 ## [1.0.0] — AI Vocal Tuning Engine
 
+### 2026-12-24 《太委屈》动态重调（研究驱动的表现层）
+- 重画音高曲线：21,493 点；颤音音 44→100、滑入音 339→453，句尾落/慢漂移/humanize 随情绪强度缩放；verified（pb6）。
+- 12 条动态曲线：tension / breathiness / loudness / gender / toneShift / voicing / vibratoEnv / pitchDelta / vocalMode_Heartfelt·Smokey·Calm·Power；组级声线归零，由曲线驱动。
+- 实测分段人声 RMS 从 −34.3（主歌1A）到 −18.1（终副歌）；verify-render real_render=true median 13.613c（对照表现轮廓）。
+- 详见 docs/太委屈-动态重调记录-2026-12-24.md。
+
+
 ### 2026-12-24 《太委屈》真机调音 + solo 引擎修复
 - `curves.solo_contour` 加单向后回填的 slew-limit（`max_step_cents_per_10ms`），`engine.tune_solo` 传入风格上限：大跳 portamento 不再出现 ~300c/10ms 的台阶。
 - `evaluation._roughness_inside_notes`：roughness 按连续发声段分别算 jitter 再加权合并，修复布尔掩码把休止符两侧拼接导致的假毛刺（真实 480 音歌 16.8c → 3.3c）。

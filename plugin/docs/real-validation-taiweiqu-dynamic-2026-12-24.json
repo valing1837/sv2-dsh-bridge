@@ -1,0 +1,182 @@
+{
+  "date": "2026-12-24",
+  "song": "太委屈",
+  "round": "dynamic-retune",
+  "artist": "陶晶莹",
+  "voicebank": "ANRI Arcane RDX",
+  "project": "C:/工程/SV2代工程/太委屈/太委屈 - 副本.svp",
+  "originalHash": "BAE32CD85D4F6178",
+  "hashBefore": "8A76BA1143295ACB",
+  "hashAfter": "B7695F46A9ABCF6E",
+  "size": 1079564,
+  "research": [
+    "中文百科全書: 陶子詮釋較內斂，情感投入頗深; 歌曲鑑賞: 痛心無奈的情殤覺醒",
+    "句子控: 從自我欺騙到清醒離開",
+    "1ting LRC timestamps"
+  ],
+  "sections": [
+    {
+      "name": "主歌1A",
+      "q": [
+        86,
+        148
+      ],
+      "E": [
+        0.22,
+        0.34
+      ]
+    },
+    {
+      "name": "主歌1B",
+      "q": [
+        151,
+        213
+      ],
+      "E": [
+        0.36,
+        0.56
+      ]
+    },
+    {
+      "name": "导歌1",
+      "q": [
+        218,
+        288
+      ],
+      "E": [
+        0.52,
+        0.96
+      ]
+    },
+    {
+      "name": "副歌1",
+      "q": [
+        292,
+        450
+      ],
+      "E": [
+        1,
+        0.8
+      ]
+    },
+    {
+      "name": "主歌2A",
+      "q": [
+        503,
+        565
+      ],
+      "E": [
+        0.38,
+        0.6
+      ]
+    },
+    {
+      "name": "主歌2B",
+      "q": [
+        570,
+        642
+      ],
+      "E": [
+        0.58,
+        0.98
+      ]
+    },
+    {
+      "name": "副歌2",
+      "q": [
+        644,
+        772
+      ],
+      "E": [
+        1.04,
+        1.14
+      ]
+    },
+    {
+      "name": "终副歌",
+      "q": [
+        772,
+        933
+      ],
+      "E": [
+        1.16,
+        0.55
+      ]
+    }
+  ],
+  "pitch": {
+    "points": 21493,
+    "svpPoints": 42986,
+    "anchorPitch": 53.81595,
+    "vibratoNotes": 100,
+    "glideNotes": 453,
+    "maxStepCentsPer10ms": 75,
+    "roughnessCents": 1.9,
+    "rangeMidi": [
+      53.38,
+      71.23
+    ],
+    "backupId": "pb6",
+    "verified": true
+  },
+  "voiceReset": {
+    "tension": 0,
+    "breathiness": 0,
+    "loudness": 0,
+    "vocalModes": {
+      "Heartfelt": 0,
+      "Smokey": 0,
+      "Calm": 0
+    }
+  },
+  "automationPoints": {
+    "tension": 483,
+    "breathiness": 483,
+    "loudness": 700,
+    "gender": 483,
+    "toneShift": 483,
+    "voicing": 483,
+    "vibratoEnv": 483,
+    "pitchDelta": 495,
+    "vocalMode_Heartfelt": 483,
+    "vocalMode_Smokey": 483,
+    "vocalMode_Calm": 483,
+    "vocalMode_Power": 483
+  },
+  "gain": {
+    "vocalDb": -8,
+    "accompanimentDb": -5
+  },
+  "render": {
+    "vocalRmsDb": -22.2,
+    "vocalPeak": 0.9805,
+    "vocalClipped": 0,
+    "mixRmsDb": -19.43,
+    "mixClipped": 21,
+    "sectionVocalRmsDb": {
+      "V1A": -34.3,
+      "V1B": -30.9,
+      "P1": -23.1,
+      "C1": -20.3,
+      "V2A": -30,
+      "V2B": -22.4,
+      "C2": -19.1,
+      "C3": -18.1
+    }
+  },
+  "verifyRender": {
+    "verificationMode": "real_render",
+    "renderVerified": true,
+    "measuredFrames": 16359,
+    "medianAbsErrorCents": 13.613,
+    "p90AbsErrorCents": 39.844,
+    "withinTolerancePct": 57.34,
+    "toleranceCents": 15,
+    "note": "against new expressive contour"
+  },
+  "notSupported": [
+    "mouthOpening (host lacks parameter)",
+    "rapAccent (note-level, rap notes only)",
+    "phoneme duration (no automation; note attribute phonemes exists but untouched)"
+  ]
+}
