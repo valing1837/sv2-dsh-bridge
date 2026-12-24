@@ -7,6 +7,23 @@
 [![Ops](https://img.shields.io/badge/ops-51-blue.svg)](plugin/sv/DSHBridge.lua)
 [![Tests](https://img.shields.io/badge/tests-50%2F50-brightgreen.svg)](tools/harness.mjs)
 [![Mutants](https://img.shields.io/badge/mutants-73%2F73%20caught-brightgreen.svg)](tools/check-mutants.mjs)
+[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](tools/requirements-vocal-tune.txt)
+[![Node](https://img.shields.io/badge/Node.js-20%2B-5FA04E?logo=node.js&logoColor=white)](tools/package.json)
+
+> **English TL;DR** — sv2-dsh-bridge connects Synthesizer V Studio 2 to DeepSeek Harness (or any file-channel client) and ships the **AI Vocal Tuning Engine**: reference / solo pitch analysis, style- and policy-driven contour planning, dry-run + backup + read-back writes, and render-verified tuning. MIT licensed. Documentation is mainly in Chinese — start with the map below.
+
+## 文档导航
+
+| 想做什么 | 看哪里 |
+|---|---|
+| 第一次用 / 安装部署 | 本文「快速开始」 |
+| 给一首歌调音（标准作业程序） | [docs/全参流程.md](docs/全参流程.md) |
+| 了解 AI Vocal Tuning Engine 架构、F0 选型、策略契约 | [docs/AI调音引擎.md](docs/AI调音引擎.md) |
+| 真机调音经验、参数速查、踩坑 | [docs/调音经验.md](docs/调音经验.md) |
+| 真实环境验证与三首歌的调音实录 | [docs/真实环境验证记录.md](docs/真实环境验证记录.md) · [梦回还](docs/梦回还-真实调音记录-2026-12-24.md) · [太委屈](docs/太委屈-真实调音记录-2026-12-24.md) · [君へとRefrain](docs/君へとRefrain-真实调音记录-2026-12-24.md) |
+| 全部文档索引 | [docs/README.md](docs/README.md) |
+| 参与贡献 | [CONTRIBUTING.md](CONTRIBUTING.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) |
+
 
 ---
 
@@ -390,6 +407,10 @@ probe/               真机探针脚本
 
 ---
 
+## 贡献
+
+欢迎提 issue 和 PR。开始之前请阅读 [CONTRIBUTING.md](CONTRIBUTING.md)（开发环境、测试门禁、提交规范）与 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)。发现安全漏洞请不要公开开 issue，按 [SECURITY.md](SECURITY.md) 私下报告。
+
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE) © 2026 valing1837

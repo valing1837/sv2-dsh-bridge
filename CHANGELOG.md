@@ -16,6 +16,12 @@
 
 ## [1.0.0] — AI Vocal Tuning Engine
 
+### 2026-12-24 开源项目规范化
+- README：新增英文 TL;DR、Python/Node 徽章、文档导航、贡献与许可说明。
+- 新增 CONTRIBUTING.md、CODE_OF_CONDUCT.md（Contributor Covenant 2.1）、SECURITY.md、CITATION.cff、docs/README.md 文档索引。
+- 新增 .github Issue 表单（bug / feature / config）、PULL_REQUEST_TEMPLATE.md；补充仓库描述与 topics，发布 v1.0.0 Release。
+
+
 ### 2026-12-24 《梦回还》真机调音（小春六花 AI 2 · reference）
 - 参考原唱干声 voi.flac，anime 风格：before 6.417c → afterPlanned 4.029c；plannedPass=false 仅因 vibratoPreserved 0.7541（原唱颤音 6.5–8.4Hz 超出风格范围）。
 - 音高拆两层相加：PitchControlCurve = 未修正参考轮廓（12226 点，pb8 verified）+ pitchDelta = 修正包络（14862 点，±190c）→ verify-render real_render=true、median 3.115c、±15c 内 86.04%。

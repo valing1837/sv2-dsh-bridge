@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+title: "sv2-dsh-bridge · AI Vocal Tuning Engine"
+message: "If you use this software, please cite it as below."
+type: software
+authors:
+  - name: "valing1837"
+    alias: valing1837
+version: "1.0.0"
+date-released: 2026-12-24
+license: MIT
+repository-code: "https://github.com/valing1837/sv2-dsh-bridge"
+keywords:
+  - synthesizer-v
+  - vocal-tuning
+  - deepseek-harness
+  - pitch-correction
+  - audio-dsp

@@ -1,0 +1,41 @@
+name: Bug report / 问题报告
+description: 报告一个可复现的 bug（请勿包含令牌或私密工程数据）
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "感谢反馈！请尽量提供可复现的最小信息。**不要**贴访问令牌、个人凭据或未授权的工程/音频。"
+  - type: textarea
+    id: what
+    attributes:
+      label: 发生了什么
+      description: 实际行为与期望行为
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: 复现步骤
+      description: 命令 / 输入 / 关键配置
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: 环境
+      placeholder: "OS、SV2 版本、Node、Python、桥版本"
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志 / 输出
+      description: 已脱敏的相关输出
+      render: shell
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 确认
+      options:
+        - label: 我已搜索现有 issue，未找到重复报告
+        - label: 我确认内容中不包含令牌、私密工程或未授权的音频
+          required: true
