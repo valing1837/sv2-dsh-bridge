@@ -1,0 +1,73 @@
+{
+  "date": "2026-12-24",
+  "song": "梦回还",
+  "artist": "呦猫UNEKO",
+  "anime": "狐妖小红娘·王权篇",
+  "voicebank": "小春六花 AI 2",
+  "project": "C:/工程/SV2代工程/梦回还/梦回还 - 副本.svp",
+  "hashAfter": "435220D7F7BBBD0F",
+  "size": 1210525,
+  "notes": 543,
+  "bpm": 84,
+  "mode": "reference",
+  "style": "anime",
+  "reference": "voi.flac",
+  "plan": {
+    "pitchControlPoints": 12226,
+    "pitchDeltaPoints": 14862,
+    "pitchDeltaRange": [
+      -190,
+      190
+    ],
+    "beforeMedianAbsCents": 6.417,
+    "afterPlannedMedianAbsCents": 4.029,
+    "checks": {
+      "accuracyImprovedOrKept": true,
+      "noLargeJumps": true,
+      "vibratoPreserved": false,
+      "glidePreserved": true,
+      "jitterControlled": true
+    },
+    "vibratoScore": 0.7541,
+    "glideScore": 0.8023,
+    "roughnessCents": 6.699,
+    "backupId": "pb8",
+    "verified": true
+  },
+  "automationPoints": {
+    "tension": 545,
+    "breathiness": 545,
+    "loudness": 545,
+    "gender": 545,
+    "toneShift": 545,
+    "voicing": 545,
+    "vibratoEnv": 545,
+    "vocalMode_Mellow": 545,
+    "vocalMode_Soft": 545,
+    "vocalMode_Ballade": 545,
+    "vocalMode_Pops": 545,
+    "vocalMode_Emotional": 545
+  },
+  "gains": {
+    "vocalDb": -2.3,
+    "instrumentalDb": -6.5
+  },
+  "render": {
+    "format": "44.1kHz 16bit mono",
+    "vocalRmsDb": -21.54,
+    "vocalPeak": 0.9807,
+    "vocalClipped": 0,
+    "mixRmsDb": -19.72,
+    "mixClipped": 1
+  },
+  "verifyRender": {
+    "verificationMode": "real_render",
+    "renderVerified": true,
+    "measuredFrames": 16675,
+    "medianAbsErrorCents": 3.115,
+    "p90AbsErrorCents": 21.193,
+    "withinTolerancePct": 86.04,
+    "toleranceCents": 15
+  },
+  "note": "first attempt pitchDelta-only median 33.96c failed; final split pitchControl(uncorrected reference contour)+pitchDelta(correction envelope)=target"
+}

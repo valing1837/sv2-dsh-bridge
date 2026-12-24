@@ -16,6 +16,14 @@
 
 ## [1.0.0] — AI Vocal Tuning Engine
 
+### 2026-12-24 《梦回还》真机调音（小春六花 AI 2 · reference）
+- 参考原唱干声 voi.flac，anime 风格：before 6.417c → afterPlanned 4.029c；plannedPass=false 仅因 vibratoPreserved 0.7541（原唱颤音 6.5–8.4Hz 超出风格范围）。
+- 音高拆两层相加：PitchControlCurve = 未修正参考轮廓（12226 点，pb8 verified）+ pitchDelta = 修正包络（14862 点，±190c）→ verify-render real_render=true、median 3.115c、±15c 内 86.04%。
+- 12 条动态曲线（tension/breathiness/loudness/gender/toneShift/voicing/vibratoEnv + vocalMode_Mellow·Soft·Ballade·Pops·Emotional），组级默认 0。
+- 唱轨 +5.1→−2.3dB、ins −1.7→−6.5dB：人声 RMS −21.54、削波 0；全混 −19.72、削波 1。hash 435220D7F7BBBD0F。
+- 详见 docs/梦回还-真实调音记录-2026-12-24.md。
+
+
 ### 2026-12-24 《太委屈》音高偏差修正
 - 用 restore_pitch_backup pb5 删除绝对 PitchControlCurve（让 SV2 AI 音高回来）；把表现动作改写到 pitchDelta 自动化（21,874 点，−82.9…+54.7c）→ 音高偏差曲线不再平。
 - 真机导出：人声 RMS −22.92dB、peak 0.9922、削波 0；对导出 F0 相对 MIDI 偏差中位 8.0c（上一轮 2–3c）。hash B313C12E72EA0A6A。
