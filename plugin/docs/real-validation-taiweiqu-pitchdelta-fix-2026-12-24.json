@@ -1,0 +1,46 @@
+{
+  "date": "2026-12-24",
+  "song": "太委屈",
+  "round": "pitchDelta-fix",
+  "hashBefore": "B7695F46A9ABCF6E",
+  "hashAfter": "B313C12E72EA0A6A",
+  "size": 1090236,
+  "pitchControlRemoved": {
+    "via": "restore_pitch_backup pb5",
+    "removedControls": 1,
+    "restoredControls": 0,
+    "verified": true
+  },
+  "pitchDelta": {
+    "points": 21874,
+    "minCents": -82.9,
+    "maxCents": 54.7,
+    "meanAbsCents": 13.5,
+    "vibratoScale": 0.85
+  },
+  "gains": {
+    "vocalDb": -9,
+    "accompanimentDb": -5
+  },
+  "render": {
+    "vocalRmsDb": -22.92,
+    "vocalPeak": 0.9922,
+    "vocalClipped": 0,
+    "mixRmsDb": -19.81,
+    "mixClipped": 13,
+    "sectionVocalRmsDb": {
+      "V1A": -34.8,
+      "V1B": -31.2,
+      "P1": -24,
+      "C1": -21,
+      "V2A": -30.5,
+      "V2B": -23.2,
+      "C2": -19.9,
+      "C3": -18.8
+    }
+  },
+  "f0Check": {
+    "medianAbsDevFromMidiCents": 8,
+    "p90": 21.5
+  }
+}

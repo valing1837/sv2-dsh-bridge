@@ -16,6 +16,12 @@
 
 ## [1.0.0] — AI Vocal Tuning Engine
 
+### 2026-12-24 《太委屈》音高偏差修正
+- 用 restore_pitch_backup pb5 删除绝对 PitchControlCurve（让 SV2 AI 音高回来）；把表现动作改写到 pitchDelta 自动化（21,874 点，−82.9…+54.7c）→ 音高偏差曲线不再平。
+- 真机导出：人声 RMS −22.92dB、peak 0.9922、削波 0；对导出 F0 相对 MIDI 偏差中位 8.0c（上一轮 2–3c）。hash B313C12E72EA0A6A。
+- 详见 docs/太委屈-音高偏差修正记录-2026-12-24.md。
+
+
 ### 2026-12-24 《太委屈》动态重调（研究驱动的表现层）
 - 重画音高曲线：21,493 点；颤音音 44→100、滑入音 339→453，句尾落/慢漂移/humanize 随情绪强度缩放；verified（pb6）。
 - 12 条动态曲线：tension / breathiness / loudness / gender / toneShift / voicing / vibratoEnv / pitchDelta / vocalMode_Heartfelt·Smokey·Calm·Power；组级声线归零，由曲线驱动。
